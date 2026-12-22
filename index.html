@@ -579,6 +579,7 @@
    <circle cx="132" cy="305" r="34" fill="#f1ddbc" stroke="#c9a87f" stroke-width="3.5"/>
    <circle id="traceSeed" cx="132" cy="305" r="20" fill="#c46a2b" stroke="#87431a" stroke-width="4"/>
    <circle id="traceSeedShine" cx="126" cy="299" r="5.5" fill="#fff6e2" opacity="0.8"/>
+   <text id="traceItemMark" x="132" y="312" text-anchor="middle" font-size="20" font-weight="700" fill="#fff6e2" opacity="0">●</text>
   </g>
   <g id="traceBlink" opacity="0">
    <ellipse cx="91" cy="80" rx="12" ry="9" fill="#f0a061"/>
@@ -683,7 +684,14 @@ Hamcheeks.registerPack = function (levels) {
     shotSpeed: 980,
     recoilSpeed: 54,
     loaded: 0,
+    loadedItem: null,
+    itemColor: null,
     shots: 0,
+    shotCounter: 0,
+    shotsUntilItem: 8,
+    nextItemIndex: 0,
+    freezeTimer: 0,
+    projectiles: [],
     lastShotT: -10,
     popTimer: 0,
     popDepth: 0,
@@ -764,7 +772,23 @@ Hamcheeks.registerPack = function (levels) {
   }
 
   function syncBadge() {
-    drawProjectileIcon(PROJECTILES[game.loaded] || PROJECTILES[0]);
+    if (game.loadedItem) {
+      var itemColor = game.loadedItem === 'bomb' ? PROJECTILES[3] : (game.loadedItem === 'frost' ? PROJECTILES[1] : (PROJECTILES[game.loaded] || PROJECTILES[0]));
+      if (traceBadge.seed) {
+        traceBadge.seed.setAttribute('fill', itemColor.color);
+        traceBadge.seed.setAttribute('stroke', itemColor.outline);
+      }
+      if (traceBadge.mark) {
+        var sym = game.loadedItem === 'bomb' ? '\u25CF' : (game.loadedItem === 'frost' ? '\u2744' : '\u2261');
+        traceBadge.mark.textContent = sym;
+        traceBadge.mark.setAttribute('opacity', '0.95');
+      }
+    } else {
+      drawProjectileIcon(PROJECTILES[game.loaded] || PROJECTILES[0]);
+      if (traceBadge.mark) {
+        traceBadge.mark.setAttribute('opacity', '0');
+      }
+    }
   }
 
   window.setSkin = setSkin;
@@ -790,7 +814,8 @@ Hamcheeks.registerPack = function (levels) {
   var traceBlink = document.getElementById('traceBlink');
   var traceBadge = {
     seed: document.getElementById('traceSeed'),
-    shine: document.getElementById('traceSeedShine')
+    shine: document.getElementById('traceSeedShine'),
+    mark: document.getElementById('traceItemMark')
   };
   var traceCheekL = document.getElementById('traceCheekL');
   var traceCheekR = document.getElementById('traceCheekR');
@@ -939,7 +964,8 @@ Hamcheeks.registerPack = function (levels) {
     var padding = Math.max(14, side * 0.04);
     var btnR = Math.max(10, small * 0.75);
     var btnX = view.width - padding - btnR;
-    var btnY = padding + titleSize + 4 + small * 0.6;
+    var seedY2 = padding + 2 + scoreSize + 6;
+    var btnY = seedY2 + small + 8 + btnR;
     if (Math.hypot(pointer.x - btnX, pointer.y - btnY) <= btnR + 6) {
       setMuted(!audioMuted);
       return;
@@ -1316,7 +1342,7 @@ Hamcheeks.registerPack = function (levels) {
         game.chain[i].s *= k;
       }
     }
-    game.shot = null;
+    game.projectiles = [];
     game.effects.length = 0;
   }
 
@@ -1395,9 +1421,15 @@ Hamcheeks.registerPack = function (levels) {
     game.level = game.levels[game.levelIndex];
     game.state = 'playing';
     anim.puffTarget = 0;
-    game.shot = null;
+    game.projectiles = [];
     game.effects.length = 0;
     game.shots = 0;
+    game.loadedItem = null;
+    game.itemColor = null;
+    game.shotCounter = 0;
+    game.shotsUntilItem = 7 + Math.floor(Math.random() * 3);
+    game.nextItemIndex = 0;
+    game.freezeTimer = 0;
     game.score = 0;
     game.lastShotT = -10;
     game.popTimer = 0;
@@ -1450,21 +1482,58 @@ Hamcheeks.registerPack = function (levels) {
   }
 
   function fireGameShot() {
-    if (game.state !== 'playing' || game.shot) {
+    if (game.state !== 'playing' || game.projectiles.length) {
       return false;
     }
     if (anim.time - game.lastShotT < FIRE_COOLDOWN) {
       return false;
     }
     var nose = getNosePoint();
-    var dx = Math.cos(aim.angle);
-    var dy = Math.sin(aim.angle);
-    game.shot = { x: nose.x + dx * 2, y: nose.y + dy * 2, dx: dx, dy: dy, color: game.loaded };
+    var ux = Math.cos(aim.angle);
+    var uy = Math.sin(aim.angle);
+    var item = game.loadedItem;
     game.shots++;
+    game.shotCounter++;
     game.lastShotT = anim.time;
-    game.loaded = pickColor();
+    if (item === 'triple') {
+      var col = game.itemColor != null ? game.itemColor : pickColor();
+      var fan = 0.209; // 12 degrees
+      for (var ti = -1; ti <= 1; ti++) {
+        var a = aim.angle + ti * fan;
+        var tdx = Math.cos(a);
+        var tdy = Math.sin(a);
+        game.projectiles.push({ x: nose.x + tdx * 2, y: nose.y + tdy * 2, dx: tdx, dy: tdy, color: col, item: 'triple' });
+      }
+      playTriple();
+    } else if (item === 'bomb') {
+      game.projectiles.push({ x: nose.x + ux * 2, y: nose.y + uy * 2, dx: ux, dy: uy, color: 3, item: 'bomb' });
+      playBomb();
+    } else if (item === 'frost') {
+      game.projectiles.push({ x: nose.x + ux * 2, y: nose.y + uy * 2, dx: ux, dy: uy, color: 1, item: 'frost' });
+      playFrost();
+    } else {
+      game.projectiles.push({ x: nose.x + ux * 2, y: nose.y + uy * 2, dx: ux, dy: uy, color: game.loaded, item: null });
+      playShot(game.loaded);
+    }
+    // Load the next projectile (item or normal seed).
+    if (game.shotCounter >= game.shotsUntilItem) {
+      game.shotCounter = 0;
+      game.shotsUntilItem = 7 + Math.floor(Math.random() * 3);
+      game.loadedItem = ['bomb', 'frost', 'triple'][game.nextItemIndex % 3];
+      game.nextItemIndex = (game.nextItemIndex + 1) % 3;
+      if (game.loadedItem === 'triple') {
+        game.itemColor = pickColor();
+        game.loaded = game.itemColor;
+      } else {
+        game.itemColor = null;
+        game.loaded = game.loadedItem === 'bomb' ? 3 : 1;
+      }
+    } else {
+      game.loadedItem = null;
+      game.itemColor = null;
+      game.loaded = pickColor();
+    }
     syncBadge();
-    playShot(game.shot.color);
     return true;
   }
 
@@ -1583,54 +1652,89 @@ Hamcheeks.registerPack = function (levels) {
     }
   }
 
-  function moveShot(dt) {
-    var shot = game.shot;
-    if (!shot) {
-      return;
-    }
+  function moveProjectiles(dt) {
     var travel = game.shotSpeed * dt;
     var chain = game.chain;
     var hitR = game.seedR * 1.85;
-    var nearest = travel + 1;
-    var hit = -1;
-    var impact = null;
-    var i;
-    for (i = 0; i < chain.length; i++) {
-      var ball = chain[i];
-      if (ball.s < 0) {
-        continue;
+    var next = [];
+    for (var si = 0; si < game.projectiles.length; si++) {
+      var shot = game.projectiles[si];
+      var nearest = travel + 1;
+      var hit = -1;
+      var impact = null;
+      for (var i = 0; i < chain.length; i++) {
+        var ball = chain[i];
+        if (ball.s < 0) {
+          continue;
+        }
+        var p = game.track.at(ball.s);
+        var rx = p.x - shot.x;
+        var ry = p.y - shot.y;
+        var along = rx * shot.dx + ry * shot.dy;
+        var cross = rx * shot.dy - ry * shot.dx;
+        if (along < -hitR || Math.abs(cross) > hitR) {
+          continue;
+        }
+        var enter = along - Math.sqrt(Math.max(0, hitR * hitR - cross * cross));
+        if (enter < 0) {
+          enter = 0;
+        }
+        if (enter <= travel && enter < nearest) {
+          nearest = enter;
+          hit = i;
+          impact = p;
+        }
       }
-      var p = game.track.at(ball.s);
-      var rx = p.x - shot.x;
-      var ry = p.y - shot.y;
-      var along = rx * shot.dx + ry * shot.dy;
-      var cross = rx * shot.dy - ry * shot.dx;
-      if (along < -hitR || Math.abs(cross) > hitR) {
-        continue;
-      }
-      var enter = along - Math.sqrt(Math.max(0, hitR * hitR - cross * cross));
-      if (enter < 0) {
-        enter = 0;
-      }
-      if (enter <= travel && enter < nearest) {
-        nearest = enter;
-        hit = i;
-        impact = p;
+      if (hit !== -1) {
+        var hx = shot.x + nearest * shot.dx;
+        var hy = shot.y + nearest * shot.dy;
+        if (shot.item === 'bomb') {
+          // Remove touched seed and all within ~1.6 seed radii.
+          var hitS = chain[hit] ? chain[hit].s : 0;
+          var rad = game.seedR * 1.6;
+          var removed = 0;
+          for (var j = chain.length - 1; j >= 0; j--) {
+            if (Math.abs(chain[j].s - hitS) <= rad) {
+              var pp = game.track.at(chain[j].s);
+              game.effects.push({ type: 'burst', x: pp.x, y: pp.y, t: 0, dur: 0.28, delay: 0, color: chain[j].color, depth: 1 });
+              chain.splice(j, 1);
+              removed++;
+            }
+          }
+          game.score += removed * 10;
+          if (!reducedMotion) {
+            scorePulseVal = 1;
+          }
+          game.effects.push({ type: 'flash', x: hx, y: hy, t: 0, dur: 0.3, delay: 0, color: 3, depth: 1 });
+          playBomb();
+          // give back part a small recoil if there is a split point nearby
+          var recoilIdx = -1;
+          for (var ri = 0; ri < chain.length; ri++) {
+            if (chain[ri].s >= hitS) { recoilIdx = ri; break; }
+          }
+          if (recoilIdx > 0) {
+            chain[recoilIdx - 1].recoil = 0.4;
+          }
+        } else if (shot.item === 'frost') {
+          game.freezeTimer = 3;
+          // light blue tint handled in drawChain when frozen.
+          playFrost();
+        } else {
+          var side = (hx - impact.x) * impact.tx + (hy - impact.y) * impact.ty;
+          insertShot(hit, side, shot.color, hx, hy);
+        }
+        // shot consumed
+      } else {
+        shot.x += shot.dx * travel;
+        shot.y += shot.dy * travel;
+        if (shot.x < -40 || shot.y < -40 || shot.x > view.width + 40 || shot.y > view.height + 40) {
+          // miss: drop shot
+        } else {
+          next.push(shot);
+        }
       }
     }
-    if (hit !== -1) {
-      var hx = shot.x + nearest * shot.dx;
-      var hy = shot.y + nearest * shot.dy;
-      var side = (hx - impact.x) * impact.tx + (hy - impact.y) * impact.ty;
-      insertShot(hit, side, shot.color, hx, hy);
-      game.shot = null;
-      return;
-    }
-    shot.x += shot.dx * travel;
-    shot.y += shot.dy * travel;
-    if (shot.x < -40 || shot.y < -40 || shot.x > view.width + 40 || shot.y > view.height + 40) {
-      game.shot = null;
-    }
+    game.projectiles = next;
   }
 
   function moveChain(dt) {
@@ -1723,7 +1827,7 @@ Hamcheeks.registerPack = function (levels) {
   }
 
   function finishGame(state) {
-    game.shot = null;
+    game.projectiles = [];
     if (state === 'win') {
       game.score += LEVEL_CLEAR_BONUS;
       if (!reducedMotion) {
@@ -1773,12 +1877,18 @@ Hamcheeks.registerPack = function (levels) {
         game.popTimer = 0.16;
       }
     }
-    moveChain(dt);
-    if (game.shot) {
-      moveShot(dt);
+    if (game.freezeTimer > 0) {
+      game.freezeTimer = Math.max(0, game.freezeTimer - dt);
+    }
+    if (game.freezeTimer <= 0) {
+      moveChain(dt);
+    }
+    if (game.projectiles.length) {
+      moveProjectiles(dt);
     }
     var chain = game.chain;
     if (!chain.length) {
+      game.freezeTimer = 0;
       finishGame('win');
       return;
     }
@@ -1863,10 +1973,10 @@ Hamcheeks.registerPack = function (levels) {
     ctx.fillStyle = 'rgba(244, 230, 208, 0.86)';
     ctx.fillText(seeds, right, seedY);
 
-    // Mute button in the top-right corner.
+    // Mute button on its own row below the seed counter.
     var btnR = Math.max(10, small * 0.75);
     var btnX = view.width - padding - btnR;
-    var btnY = padding + titleSize + 4 + small * 0.6;
+    var btnY = seedY + small + 8 + btnR;
     ctx.beginPath();
     ctx.arc(btnX, btnY, btnR, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(244, 230, 208, 0.10)';
@@ -1928,6 +2038,40 @@ Hamcheeks.registerPack = function (levels) {
     ctx.moveTo(nose.x, nose.y);
     ctx.lineTo(nose.x + ux * length, nose.y + uy * length);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawItemCaption() {
+    if (!game.loadedItem) {
+      return;
+    }
+    var side = Math.min(view.width, view.height);
+    var fontSize = clamp(side * 0.028, 12, 18);
+    var label = game.loadedItem === 'bomb' ? 'Бомба' : (game.loadedItem === 'frost' ? 'Заморозка' : 'Залп');
+    ctx.save();
+    ctx.font = '600 ' + fontSize + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var x = hamster.x;
+    var y = hamster.y - hamster.radius * 1.6;
+    var w = ctx.measureText(label).width + 14;
+    var h = fontSize + 10;
+    var rx = x - w / 2;
+    var ry = y - h / 2;
+    var rr = h / 2;
+    ctx.fillStyle = 'rgba(16, 18, 26, 0.72)';
+    ctx.beginPath();
+    ctx.moveTo(rx + rr, ry);
+    ctx.lineTo(rx + w - rr, ry);
+    ctx.quadraticCurveTo(rx + w, ry, rx + w, ry + rr);
+    ctx.quadraticCurveTo(rx + w, ry + h, rx + w - rr, ry + h);
+    ctx.lineTo(rx + rr, ry + h);
+    ctx.quadraticCurveTo(rx, ry + h, rx, ry + rr);
+    ctx.quadraticCurveTo(rx, ry, rx + rr, ry);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = COLORS.title;
+    ctx.fillText(label, x, y);
     ctx.restore();
   }
 
@@ -2045,25 +2189,33 @@ Hamcheeks.registerPack = function (levels) {
       var p = game.track.at(b.s);
       var sc = b.born < 1 ? 0.4 + 0.6 * (1 - Math.pow(1 - b.born, 2)) : 1;
       drawSeed(p.x, p.y, game.seedR, b.color, sc);
+      if (game.freezeTimer > 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.32;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, game.seedR * 1.18, 0, Math.PI * 2);
+        ctx.fillStyle = '#7ec8ff';
+        ctx.fill();
+        ctx.restore();
+      }
     }
   }
 
-  function drawShot() {
-    var shot = game.shot;
-    if (!shot) {
-      return;
-    }
+  function drawProjectiles() {
     var r = game.seedR;
-    ctx.save();
-    for (var i = 3; i >= 1; i--) {
-      var d = i * r * 1.0;
-      ctx.beginPath();
-      ctx.arc(shot.x - shot.dx * d, shot.y - shot.dy * d, r * (1 - i * 0.18), 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 246, 226, ' + (0.10 + (3 - i) * 0.05) + ')';
-      ctx.fill();
+    for (var si = 0; si < game.projectiles.length; si++) {
+      var shot = game.projectiles[si];
+      ctx.save();
+      for (var i = 3; i >= 1; i--) {
+        var d = i * r * 1.0;
+        ctx.beginPath();
+        ctx.arc(shot.x - shot.dx * d, shot.y - shot.dy * d, r * (1 - i * 0.18), 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 246, 226, ' + (0.10 + (3 - i) * 0.05) + ')';
+        ctx.fill();
+      }
+      ctx.restore();
+      drawSeed(shot.x, shot.y, r * 0.92, shot.color, 1);
     }
-    ctx.restore();
-    drawSeed(shot.x, shot.y, r * 0.92, shot.color, 1);
   }
 
   function drawEffects() {
@@ -2213,9 +2365,10 @@ Hamcheeks.registerPack = function (levels) {
     drawTrack();
     drawChain();
     drawHole();
-    drawShot();
+    drawProjectiles();
     drawEffects();
     drawHud();
+    drawItemCaption();
     drawAimLine();
     drawPointerMarker();
     drawStateOverlay();
@@ -2289,8 +2442,12 @@ Hamcheeks.registerPack = function (levels) {
           trackLength: game.track ? Math.round(game.track.length * 100) / 100 : null,
           spacing: Math.round(game.spacing * 100) / 100,
           loaded: game.loaded,
+          loadedItem: game.loadedItem,
+          frozen: game.freezeTimer > 0,
+          freezeTimer: Math.round(game.freezeTimer * 100) / 100,
           shots: game.shots,
-          shot: game.shot ? { x: Math.round(game.shot.x), y: Math.round(game.shot.y), color: game.shot.color } : null
+          shot: game.projectiles.length ? { x: Math.round(game.projectiles[0].x), y: Math.round(game.projectiles[0].y), color: game.projectiles[0].color } : null,
+          shotsInFlight: game.projectiles.length
         };
       },
       advance: function (seconds) {
@@ -2321,10 +2478,28 @@ Hamcheeks.registerPack = function (levels) {
       setChain: function (colors, frontFrac) {
         startChain(colors, frontFrac == null ? FRONT_FRAC : frontFrac);
         game.state = 'playing';
-        game.shot = null;
+        game.projectiles = [];
         game.effects.length = 0;
         game.popTimer = 0;
         game.popDepth = 0;
+      },
+      setItem: function (name) {
+        if (name === null || name === 'seed' || name === 'normal') {
+          game.loadedItem = null;
+          game.itemColor = null;
+          game.loaded = pickColor();
+        } else if (name === 'bomb' || name === 'frost' || name === 'triple') {
+          game.loadedItem = name;
+          if (name === 'triple') {
+            game.itemColor = pickColor();
+            game.loaded = game.itemColor;
+          } else {
+            game.itemColor = null;
+            game.loaded = name === 'bomb' ? 3 : 1;
+          }
+        }
+        syncBadge();
+        return game.loadedItem;
       },
       setLevel: function (number) {
         loadLevel(clamp((number | 0) - 1, 0, game.levels.length - 1));
@@ -2423,6 +2598,45 @@ Hamcheeks.registerPack = function (levels) {
     var base = 360 + (color || 0) * 90;
     tone(base, 0.09, 'triangle', 0.12, 0, base * 0.55);
     lastSoundName = 'shot';
+  }
+
+  function playBomb() {
+    if (audioMuted) {
+      return;
+    }
+    unlockAudio();
+    if (!audioCtx) {
+      return;
+    }
+    tone(110, 0.16, 'sawtooth', 0.16, 0, 60);
+    lastSoundName = 'bomb';
+  }
+
+  function playFrost() {
+    if (audioMuted) {
+      return;
+    }
+    unlockAudio();
+    if (!audioCtx) {
+      return;
+    }
+    tone(880, 0.12, 'sine', 0.1, 0, 1320);
+    lastSoundName = 'frost';
+  }
+
+  function playTriple() {
+    if (audioMuted) {
+      return;
+    }
+    unlockAudio();
+    if (!audioCtx) {
+      return;
+    }
+    var base = 360 + (game.itemColor || 0) * 90;
+    tone(base, 0.06, 'triangle', 0.1, 0);
+    tone(base, 0.06, 'triangle', 0.1, 0.07);
+    tone(base, 0.06, 'triangle', 0.1, 0.14);
+    lastSoundName = 'triple';
   }
 
   function playInsert() {
