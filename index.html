@@ -592,7 +592,7 @@
 /*
  * Hamcheeks - single-file game skeleton.
  * Date: 2026-12-22
- * MIT-licensed base: none yet
+ * Portions from nexu-io/opengame zuma-marble-blast, MIT License
  */
 (function () {
   'use strict';
@@ -620,13 +620,12 @@
   var TRACE_AIM_LEN = 860; // max aim line length, in traced art units
 
   var PROJECTILES = [
-    { name: 'copper', color: '#c46a2b', outline: '#87431a' },
-    { name: 'sapphire', color: '#2f6fd6', outline: '#1b4694' },
-    { name: 'emerald', color: '#2e9e5b', outline: '#1a6a3a' },
-    { name: 'ruby', color: '#c9303e', outline: '#8a1c27' },
-    { name: 'amethyst', color: '#8b5cd6', outline: '#5c36a1' }
+    { name: 'copper', color: '#c46a2b', outline: '#87431a', light: '#e9a878' },
+    { name: 'sapphire', color: '#2f6fd6', outline: '#1b4694', light: '#8cb7f2' },
+    { name: 'emerald', color: '#2e9e5b', outline: '#1a6a3a', light: '#8bd9ad' },
+    { name: 'ruby', color: '#c9303e', outline: '#8a1c27', light: '#f2959d' },
+    { name: 'amethyst', color: '#8b5cd6', outline: '#5c36a1', light: '#c9b2f0' }
   ];
-  var PROJECTILE_PERIOD = 2.6; // seconds per loaded seed colour
 
   // Traced region centres and pivots, in traced svg units (0..280, 0..430).
   var TRACE_CHEEK_L = { x: 74, y: 140 };
@@ -634,6 +633,33 @@
   var TRACE_EAR_L = { x: 28, y: 188 };
   var TRACE_EAR_R = { x: 235, y: 188 };
   var TRACE_TAIL = { x: 128, y: 392 };
+
+  // Level 1: one smooth track from the lower edge into the hole at top centre.
+  var LEVEL1 = {
+    colors: [0, 0, 1, 2, 2, 3, 3, 4, 0, 1, 1, 2, 3, 4, 4, 0, 0, 2, 1, 3, 3, 4, 1, 2, 4, 0, 1, 2],
+    frontFrac: 0.60, // initial front seed position along the track
+    speed: 18 // px per second at a 600 px short side
+  };
+  var FIRE_COOLDOWN = 0.22; // seconds between shots
+
+  var game = {
+    track: null,
+    state: 'playing',
+    chain: [],
+    shot: null,
+    effects: [],
+    unit: 1,
+    seedR: 10,
+    spacing: 21,
+    speed: 18,
+    shotSpeed: 980,
+    recoilSpeed: 54,
+    loaded: 0,
+    shots: 0,
+    lastShotT: -10,
+    popTimer: 0,
+    popDepth: 0
+  };
 
   var COLORS = {
     backgroundTop: '#1b1f2c',
@@ -702,6 +728,10 @@
     if (traceBadge.shine) {
       traceBadge.shine.setAttribute('fill', '#fff6e2');
     }
+  }
+
+  function syncBadge() {
+    drawProjectileIcon(PROJECTILES[game.loaded] || PROJECTILES[0]);
   }
 
   window.setSkin = setSkin;
@@ -828,6 +858,7 @@
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
 
     placeHamster();
+    syncGameLayout();
     if (!hasPointer) {
       pointer.x = hamster.x;
       pointer.y = Math.max(0, hamster.y - hamster.traceScale * TRACE_BOTTOM * TRACE_AIM_GAP);
@@ -867,6 +898,10 @@
 
   function handlePointerDown(event) {
     updatePointerFromEvent(event);
+    if (game.state !== 'playing') {
+      restartLevel();
+      return;
+    }
     anim.puffTarget = 1;
     if (canvas.setPointerCapture) {
       try {
@@ -885,7 +920,9 @@
     updatePointerFromEvent(event);
     if (anim.puffTarget === 1) {
       anim.puffTarget = 0;
-      triggerShot();
+      if (fireGameShot()) {
+        triggerShot();
+      }
     }
   }
 
@@ -1019,13 +1056,6 @@
     var t = anim.time;
     var i;
 
-    // Loaded projectile: cycle through the seed colours over time.
-    var seedIndex = Math.floor(t / PROJECTILE_PERIOD) % PROJECTILES.length;
-    if (seedIndex !== anim.projectileIndex) {
-      anim.projectileIndex = seedIndex;
-      drawProjectileIcon(PROJECTILES[seedIndex]);
-    }
-
     var breathAmt = 0.5 - 0.5 * Math.cos((anim.breathe / BREATH_PERIOD) * Math.PI * 2);
     var breath = 1 + 0.025 * breathAmt;
     var puff = anim.puff;
@@ -1157,6 +1187,455 @@
     }
   }
 
+  // ---- Track, chain, shot and match logic (Zuma template approach) ----
+  function spline1(b, a, c, d, t) {
+    return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+  }
+
+  function buildTrack(route) {
+    var points = [{ x: route[0][0], y: route[0][1], s: 0 }];
+    for (var i = 0; i < route.length - 1; i++) {
+      var a = route[Math.max(0, i - 1)];
+      var b = route[i];
+      var c = route[i + 1];
+      var d = route[Math.min(route.length - 1, i + 2)];
+      for (var step = 1; step <= 24; step++) {
+        var t = step / 24;
+        var x = spline1(b[0], a[0], c[0], d[0], t);
+        var y = spline1(b[1], a[1], c[1], d[1], t);
+        var prev = points[points.length - 1];
+        points.push({ x: x, y: y, s: prev.s + Math.hypot(x - prev.x, y - prev.y) });
+      }
+    }
+    var length = points[points.length - 1].s;
+
+    function at(distance) {
+      var s = Math.max(0, Math.min(length, distance));
+      var low = 0;
+      var high = points.length - 1;
+      while (high - low > 1) {
+        var middle = (low + high) >> 1;
+        if (points[middle].s < s) {
+          low = middle;
+        } else {
+          high = middle;
+        }
+      }
+      var pa = points[low];
+      var pb = points[high];
+      var span = (pb.s - pa.s) || 1;
+      var tx = (pb.x - pa.x) / span;
+      var ty = (pb.y - pa.y) / span;
+      return { x: pa.x + tx * (s - pa.s), y: pa.y + ty * (s - pa.s), tx: tx, ty: ty };
+    }
+
+    return { points: points, at: at, length: length };
+  }
+
+  function buildRoute() {
+    var w = view.width;
+    var h = view.height;
+    var side = Math.min(w, h);
+    var cx = w / 2;
+    var holeY = clamp(side * 0.15, side * 0.10, h * 0.20);
+    var trackBottom = hamster.y - hamster.traceScale * 203 - side * 0.16;
+    var span = Math.max(side * 0.45, trackBottom - holeY);
+    return [
+      [cx - side * 0.25, h + side * 0.10],
+      [cx - side * 0.38, h - side * 0.17],
+      [cx - side * 0.36, holeY + span * 0.78],
+      [cx - side * 0.12, holeY + span * 0.98],
+      [cx + side * 0.18, holeY + span * 1.00],
+      [cx + side * 0.42, holeY + span * 0.86],
+      [cx + side * 0.44, holeY + span * 0.50],
+      [cx + side * 0.30, holeY + span * 0.20],
+      [cx + side * 0.10, holeY + span * 0.08],
+      [cx, holeY]
+    ];
+  }
+
+  function syncGameLayout() {
+    var side = Math.min(view.width, view.height);
+    var unit = side / 600;
+    game.unit = unit;
+    game.seedR = Math.max(7, 10.5 * unit);
+    game.spacing = game.seedR * 2.15;
+    game.speed = LEVEL1.speed * unit;
+    game.shotSpeed = 980 * unit;
+    game.recoilSpeed = 54 * unit;
+    var oldLen = game.track ? game.track.length : 0;
+    game.track = buildTrack(buildRoute());
+    if (game.chain.length && oldLen > 0) {
+      var k = game.track.length / oldLen;
+      for (var i = 0; i < game.chain.length; i++) {
+        game.chain[i].s *= k;
+      }
+    }
+    game.shot = null;
+    game.effects.length = 0;
+  }
+
+  function startChain(colors, frontFrac) {
+    var sp = game.spacing;
+    var n = colors.length;
+    var front = game.track.length * frontFrac;
+    var chain = [];
+    for (var i = 0; i < n; i++) {
+      chain.push({ color: colors[i], s: front - (n - 1 - i) * sp, born: 1, recoil: 0 });
+    }
+    game.chain = chain;
+  }
+
+  function initLevel() {
+    startChain(LEVEL1.colors, LEVEL1.frontFrac);
+    game.state = 'playing';
+    game.shot = null;
+    game.effects.length = 0;
+    game.shots = 0;
+    game.lastShotT = -10;
+    game.popTimer = 0;
+    game.popDepth = 0;
+    game.loaded = pickColor();
+    syncBadge();
+  }
+
+  function restartLevel() {
+    anim.puffTarget = 0;
+    initLevel();
+  }
+
+  function pickColor() {
+    var chain = game.chain;
+    var sp = game.spacing;
+    var candidates = [];
+    var i;
+    for (i = 0; i < chain.length; i++) {
+      if (chain[i].s >= sp) {
+        candidates.push(chain[i]);
+      }
+    }
+    if (!candidates.length) {
+      candidates = chain;
+    }
+    if (!candidates.length) {
+      return 0;
+    }
+    var pairs = [];
+    for (i = 1; i < candidates.length; i++) {
+      if (candidates[i - 1].color === candidates[i].color && candidates[i].s - candidates[i - 1].s <= sp * 1.08) {
+        pairs.push(candidates[i]);
+      }
+    }
+    var choices = pairs.length ? pairs : candidates;
+    return choices[Math.floor(Math.random() * choices.length)].color;
+  }
+
+  function fireGameShot() {
+    if (game.state !== 'playing' || game.shot) {
+      return false;
+    }
+    if (anim.time - game.lastShotT < FIRE_COOLDOWN) {
+      return false;
+    }
+    var nose = getNosePoint();
+    var dx = Math.cos(aim.angle);
+    var dy = Math.sin(aim.angle);
+    game.shot = { x: nose.x + dx * 2, y: nose.y + dy * 2, dx: dx, dy: dy, color: game.loaded };
+    game.shots++;
+    game.lastShotT = anim.time;
+    game.loaded = pickColor();
+    syncBadge();
+    return true;
+  }
+
+  function findMatchAt(index) {
+    var chain = game.chain;
+    var lim = game.spacing * 1.08;
+    if (index < 0 || index >= chain.length) {
+      return null;
+    }
+    var color = chain[index].color;
+    var from = index;
+    var to = index;
+    while (from > 0 && chain[from - 1].color === color && chain[from].s - chain[from - 1].s <= lim) {
+      from--;
+    }
+    while (to + 1 < chain.length && chain[to + 1].color === color && chain[to + 1].s - chain[to].s <= lim) {
+      to++;
+    }
+    if (to - from + 1 >= 3) {
+      return { from: from, to: to, color: color };
+    }
+    return null;
+  }
+
+  function findMatch() {
+    var chain = game.chain;
+    var lim = game.spacing * 1.08;
+    var i;
+    for (i = 0; i < chain.length; i++) {
+      var to = i;
+      while (to + 1 < chain.length && chain[to + 1].color === chain[i].color && chain[to + 1].s - chain[to].s <= lim) {
+        to++;
+      }
+      if (to - i + 1 >= 3) {
+        return { from: i, to: to, color: chain[i].color };
+      }
+      i = to;
+    }
+    return null;
+  }
+
+  function popRun(from, to, depth) {
+    var chain = game.chain;
+    var removed = chain.splice(from, to - from + 1);
+    for (var i = 0; i < removed.length; i++) {
+      var p = game.track.at(removed[i].s);
+      // Higher chains pop in steps: each extra group of three waits a little.
+      var delay = removed.length > 3 ? Math.floor(i / 3) * 0.09 : 0;
+      game.effects.push({ type: 'burst', x: p.x, y: p.y, t: 0, dur: 0.32, delay: delay, color: removed[i].color, depth: depth });
+    }
+    if (from > 0 && from < chain.length) {
+      chain[from - 1].recoil = 0.4; // back part rolls back a little, then resumes
+    }
+    return removed.length;
+  }
+
+  function insertShot(hit, side, color, hx, hy) {
+    var chain = game.chain;
+    var sp = game.spacing;
+    var k = hit + (side >= 0 ? 1 : 0);
+    var sIns;
+    if (k > 0 && k < chain.length) {
+      var lo = chain[k - 1].s;
+      var hi = chain[k].s;
+      if (hi - lo >= sp * 2) {
+        sIns = (lo + hi) / 2;
+      } else {
+        sIns = lo + sp;
+      }
+    } else if (k === 0) {
+      sIns = chain[0].s - sp;
+      if (sIns < 0) {
+        sIns = 0;
+      }
+    } else {
+      sIns = chain[chain.length - 1].s + sp;
+    }
+    chain.splice(k, 0, { color: color, s: sIns, born: 0, recoil: 0 });
+    // Push the front part forward so every gap stays at least spacing.
+    for (var j = k + 1; j < chain.length; j++) {
+      if (chain[j].s < chain[j - 1].s + sp) {
+        chain[j].s = chain[j - 1].s + sp;
+      }
+    }
+    for (j = k - 1; j >= 0; j--) {
+      if (chain[j].s > chain[j + 1].s - sp) {
+        chain[j].s = chain[j + 1].s - sp;
+      }
+    }
+    if (chain[0].s < 0) {
+      var shift = -chain[0].s;
+      for (j = 0; j < chain.length; j++) {
+        chain[j].s += shift;
+      }
+    }
+    var pt = game.track.at(sIns);
+    game.effects.push({ type: 'ring', x: pt.x, y: pt.y, t: 0, dur: 0.22, delay: 0, color: color });
+    game.popDepth = 0;
+    var run = findMatchAt(k);
+    if (run) {
+      popRun(run.from, run.to, 1);
+      game.popDepth = 1;
+      game.popTimer = 0.16;
+    }
+  }
+
+  function moveShot(dt) {
+    var shot = game.shot;
+    if (!shot) {
+      return;
+    }
+    var travel = game.shotSpeed * dt;
+    var chain = game.chain;
+    var hitR = game.seedR * 1.85;
+    var nearest = travel + 1;
+    var hit = -1;
+    var impact = null;
+    var i;
+    for (i = 0; i < chain.length; i++) {
+      var ball = chain[i];
+      if (ball.s < 0) {
+        continue;
+      }
+      var p = game.track.at(ball.s);
+      var rx = p.x - shot.x;
+      var ry = p.y - shot.y;
+      var along = rx * shot.dx + ry * shot.dy;
+      var cross = rx * shot.dy - ry * shot.dx;
+      if (along < -hitR || Math.abs(cross) > hitR) {
+        continue;
+      }
+      var enter = along - Math.sqrt(Math.max(0, hitR * hitR - cross * cross));
+      if (enter < 0) {
+        enter = 0;
+      }
+      if (enter <= travel && enter < nearest) {
+        nearest = enter;
+        hit = i;
+        impact = p;
+      }
+    }
+    if (hit !== -1) {
+      var hx = shot.x + nearest * shot.dx;
+      var hy = shot.y + nearest * shot.dy;
+      var side = (hx - impact.x) * impact.tx + (hy - impact.y) * impact.ty;
+      insertShot(hit, side, shot.color, hx, hy);
+      game.shot = null;
+      return;
+    }
+    shot.x += shot.dx * travel;
+    shot.y += shot.dy * travel;
+    if (shot.x < -40 || shot.y < -40 || shot.x > view.width + 40 || shot.y > view.height + 40) {
+      game.shot = null;
+    }
+  }
+
+  function moveChain(dt) {
+    var chain = game.chain;
+    var n = chain.length;
+    if (!n) {
+      return;
+    }
+    var sp = game.spacing;
+    var speed = game.speed;
+    // Split the chain into parts where a gap is clearly wider than spacing.
+    var segs = [];
+    var segStart = 0;
+    var i;
+    for (i = 1; i < n; i++) {
+      if (chain[i].s - chain[i - 1].s > sp * 1.05) {
+        segs.push({ from: segStart, to: i - 1 });
+        segStart = i;
+      }
+    }
+    segs.push({ from: segStart, to: n - 1 });
+
+    for (var si = 0; si < segs.length; si++) {
+      var seg = segs[si];
+      var isFront = si === segs.length - 1;
+      var delta;
+      if (isFront) {
+        delta = speed * dt;
+      } else {
+        var lead = chain[seg.to];
+        if (lead.recoil > 0) {
+          lead.recoil -= dt;
+          var k = Math.max(0, lead.recoil) / 0.4;
+          delta = -game.recoilSpeed * k * dt;
+        } else {
+          delta = speed * 2.4 * dt; // catch up so gaps can close
+        }
+      }
+      var j;
+      for (j = seg.from; j <= seg.to; j++) {
+        chain[j].s += delta;
+      }
+      for (j = seg.from + 1; j <= seg.to; j++) {
+        if (chain[j].s < chain[j - 1].s + sp) {
+          chain[j].s = chain[j - 1].s + sp;
+        }
+      }
+      if (si < segs.length - 1) {
+        var nextStart = segs[si + 1].from;
+        var maxS = chain[nextStart].s - sp;
+        if (chain[seg.to].s > maxS) {
+          chain[seg.to].s = maxS;
+          for (j = seg.to - 1; j >= seg.from; j--) {
+            if (chain[j].s > chain[j + 1].s - sp) {
+              chain[j].s = chain[j + 1].s - sp;
+            }
+          }
+        }
+      }
+    }
+    for (i = 0; i < n; i++) {
+      if (chain[i].s < 0) {
+        chain[i].s = 0;
+      }
+      if (chain[i].s > game.track.length) {
+        chain[i].s = game.track.length;
+      }
+      if (chain[i].born < 1) {
+        chain[i].born = Math.min(1, chain[i].born + dt / 0.16);
+      }
+    }
+  }
+
+  function updateEffects(dt) {
+    var fx = game.effects;
+    for (var i = fx.length - 1; i >= 0; i--) {
+      var e = fx[i];
+      if (e.delay > 0) {
+        e.delay -= dt;
+        continue;
+      }
+      e.t += dt;
+      if (e.t >= e.dur) {
+        fx.splice(i, 1);
+      }
+    }
+  }
+
+  function finishGame(state) {
+    game.state = state;
+    game.shot = null;
+  }
+
+  function updateGame(dt) {
+    if (!game.track) {
+      return;
+    }
+    updateEffects(dt);
+    if (game.state !== 'playing') {
+      return;
+    }
+    if (game.popTimer > 0) {
+      game.popTimer -= dt;
+      if (game.popTimer <= 0) {
+        var run = findMatch();
+        if (run) {
+          popRun(run.from, run.to, game.popDepth + 1);
+          game.popDepth++;
+          game.popTimer = 0.16;
+        } else {
+          game.popDepth = 0;
+        }
+      }
+    } else {
+      var run2 = findMatch();
+      if (run2) {
+        popRun(run2.from, run2.to, game.popDepth + 1);
+        game.popDepth++;
+        game.popTimer = 0.16;
+      }
+    }
+    moveChain(dt);
+    if (game.shot) {
+      moveShot(dt);
+    }
+    var chain = game.chain;
+    if (!chain.length) {
+      finishGame('win');
+      return;
+    }
+    var front = chain[chain.length - 1];
+    if (front.s >= game.track.length - 0.01) {
+      front.s = game.track.length;
+      finishGame('loss');
+    }
+  }
+
   function getNosePoint() {
     var breathAmt = 0.5 - 0.5 * Math.cos((anim.breathe / BREATH_PERIOD) * Math.PI * 2);
     var s = hamster.traceScale * (1 + 0.02 * breathAmt);
@@ -1192,6 +1671,9 @@
   }
 
   function drawAimLine() {
+    if (game.state !== 'playing') {
+      return;
+    }
     var s = hamster.traceScale;
     var nose = getNosePoint();
     var ux = Math.cos(aim.angle);
@@ -1231,12 +1713,216 @@
     ctx.restore();
   }
 
+  function trackPath() {
+    var pts = game.track.points;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (var i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+  }
+
+  function drawTrack() {
+    if (!game.track) {
+      return;
+    }
+    var u = game.unit;
+    var w = game.seedR * 3.0;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    trackPath();
+    ctx.strokeStyle = '#222637';
+    ctx.lineWidth = w + 7 * u;
+    ctx.stroke();
+    trackPath();
+    ctx.strokeStyle = '#343a54';
+    ctx.lineWidth = w;
+    ctx.stroke();
+    ctx.setLineDash([5 * u, 9 * u]);
+    trackPath();
+    ctx.strokeStyle = 'rgba(160,170,210,0.25)';
+    ctx.lineWidth = Math.max(1, 1.6 * u);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawHole() {
+    if (!game.track) {
+      return;
+    }
+    var p = game.track.at(game.track.length);
+    var R = game.seedR * 2.05;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, R, 0, Math.PI * 2);
+    var g = ctx.createRadialGradient(p.x - R * 0.3, p.y - R * 0.35, R * 0.1, p.x, p.y, R);
+    g.addColorStop(0, '#3a2a1e');
+    g.addColorStop(0.55, '#1a110c');
+    g.addColorStop(1, '#070504');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = Math.max(2, R * 0.26);
+    ctx.strokeStyle = '#6b4a33';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, R * 0.72, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = Math.max(1.5, R * 0.16);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSeed(x, y, r, colorIndex, scale) {
+    var pr = PROJECTILES[colorIndex] || PROJECTILES[0];
+    var rad = r * (scale || 1);
+    if (rad <= 0.2) {
+      return;
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x + rad * 0.12, y + rad * 0.22, rad * 0.98, rad * 0.86, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fill();
+    var g = ctx.createRadialGradient(x - rad * 0.35, y - rad * 0.4, rad * 0.1, x, y, rad * 1.05);
+    g.addColorStop(0, pr.light);
+    g.addColorStop(0.45, pr.color);
+    g.addColorStop(1, pr.outline);
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, rad * 0.22);
+    ctx.strokeStyle = pr.outline;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x - rad * 0.32, y - rad * 0.36, rad * 0.32, rad * 0.2, -0.6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,246,226,0.8)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawChain() {
+    var chain = game.chain;
+    for (var i = 0; i < chain.length; i++) {
+      var b = chain[i];
+      if (b.s < 0) {
+        continue;
+      }
+      var p = game.track.at(b.s);
+      var sc = b.born < 1 ? 0.4 + 0.6 * (1 - Math.pow(1 - b.born, 2)) : 1;
+      drawSeed(p.x, p.y, game.seedR, b.color, sc);
+    }
+  }
+
+  function drawShot() {
+    var shot = game.shot;
+    if (!shot) {
+      return;
+    }
+    var r = game.seedR;
+    ctx.save();
+    for (var i = 3; i >= 1; i--) {
+      var d = i * r * 1.0;
+      ctx.beginPath();
+      ctx.arc(shot.x - shot.dx * d, shot.y - shot.dy * d, r * (1 - i * 0.18), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 246, 226, ' + (0.10 + (3 - i) * 0.05) + ')';
+      ctx.fill();
+    }
+    ctx.restore();
+    drawSeed(shot.x, shot.y, r * 0.92, shot.color, 1);
+  }
+
+  function drawEffects() {
+    var fx = game.effects;
+    var u = game.unit;
+    for (var i = 0; i < fx.length; i++) {
+      var e = fx[i];
+      if (e.delay > 0) {
+        continue;
+      }
+      var k = e.t / e.dur;
+      var pr = PROJECTILES[e.color] || PROJECTILES[0];
+      if (e.type === 'ring') {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, game.seedR * (1.1 + k * 1.9), 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 246, 226, ' + (0.7 * (1 - k)) + ')';
+        ctx.lineWidth = Math.max(1.2, 2.4 * u * (1 - k) + 0.6);
+        ctx.stroke();
+        ctx.restore();
+      } else if (e.type === 'burst') {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - k);
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, game.seedR * (0.9 + k * 1.6), 0, Math.PI * 2);
+        ctx.strokeStyle = pr.light;
+        ctx.lineWidth = Math.max(1.2, 2.6 * u * (1 - k) + 0.6);
+        ctx.stroke();
+        for (var pid = 0; pid < 6; pid++) {
+          var a = pid * Math.PI / 3 + e.x * 0.01;
+          var dist = game.seedR * (0.7 + k * 2.6);
+          ctx.beginPath();
+          ctx.arc(e.x + Math.cos(a) * dist, e.y + Math.sin(a) * dist, game.seedR * 0.26 * (1 - k), 0, Math.PI * 2);
+          ctx.fillStyle = pr.color;
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawStateOverlay() {
+    if (game.state === 'playing') {
+      return;
+    }
+    var side = Math.min(view.width, view.height);
+    var fontSize = clamp(side * 0.05, 16, 30);
+    var text = game.state === 'win' ? 'Победа! Клик или тап — заново' : 'Проигрыш! Клик или тап — заново';
+    ctx.save();
+    ctx.font = '700 ' + fontSize + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var maxW = view.width * 0.9;
+    var m = ctx.measureText(text);
+    var padX = fontSize * 0.7;
+    var padY = fontSize * 0.45;
+    var bw = Math.min(maxW, m.width + padX * 2);
+    var bh = fontSize + padY * 2;
+    var bx = (view.width - bw) / 2;
+    var cy = view.height * 0.42;
+    var by = cy - bh / 2;
+    var rr = bh * 0.35;
+    ctx.fillStyle = 'rgba(16, 18, 26, 0.82)';
+    ctx.beginPath();
+    ctx.moveTo(bx + rr, by);
+    ctx.lineTo(bx + bw - rr, by);
+    ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + rr);
+    ctx.lineTo(bx + bw, by + bh - rr);
+    ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - rr, by + bh);
+    ctx.lineTo(bx + rr, by + bh);
+    ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - rr);
+    ctx.lineTo(bx, by + rr);
+    ctx.quadraticCurveTo(bx, by, bx + rr, by);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = COLORS.title;
+    ctx.fillText(text, view.width / 2, cy, maxW);
+    ctx.restore();
+  }
+
   function drawScene() {
     ctx.clearRect(0, 0, view.width, view.height);
     drawBackground();
+    drawTrack();
+    drawChain();
+    drawHole();
+    drawShot();
+    drawEffects();
     drawHud();
     drawAimLine();
     drawPointerMarker();
+    drawStateOverlay();
   }
 
   function renderFrame(timestamp) {
@@ -1244,6 +1930,7 @@
     var dt = clamp((now - lastTime) / 1000, 0, 0.05);
     lastTime = now;
     updateHamster(dt);
+    updateGame(dt);
     updateRig();
     drawScene();
     window.requestAnimationFrame(renderFrame);
@@ -1273,8 +1960,70 @@
     });
   }
 
+  function exposeDebug() {
+    window.hamDebug = {
+      state: function () {
+        var chain = game.chain;
+        return {
+          state: game.state,
+          chainLength: chain.length,
+          colors: chain.map(function (b) { return b.color; }),
+          s: chain.map(function (b) { return Math.round(b.s * 100) / 100; }),
+          pos: chain.map(function (b) {
+            var pt = game.track.at(b.s);
+            return [Math.round(pt.x), Math.round(pt.y)];
+          }),
+          frontS: chain.length ? Math.round(chain[chain.length - 1].s * 100) / 100 : null,
+          trackLength: game.track ? Math.round(game.track.length * 100) / 100 : null,
+          spacing: Math.round(game.spacing * 100) / 100,
+          loaded: game.loaded,
+          shots: game.shots,
+          shot: game.shot ? { x: Math.round(game.shot.x), y: Math.round(game.shot.y), color: game.shot.color } : null
+        };
+      },
+      advance: function (seconds) {
+        var steps = Math.max(0, Math.round(seconds * 60));
+        for (var i = 0; i < steps; i++) {
+          updateGame(1 / 60);
+        }
+      },
+      shootAt: function (x, y) {
+        if (Number.isFinite(x) && Number.isFinite(y)) {
+          pointer.x = x;
+          pointer.y = y;
+          pointer.active = true;
+          hasPointer = true;
+          aim.angle = Math.atan2(y - hamster.y, x - hamster.x);
+        }
+        game.lastShotT = -10;
+        var ok = fireGameShot();
+        if (ok) {
+          triggerShot();
+        }
+        return ok;
+      },
+      setLoaded: function (color) {
+        game.loaded = clamp(color | 0, 0, PROJECTILES.length - 1);
+        syncBadge();
+      },
+      setChain: function (colors, frontFrac) {
+        startChain(colors, frontFrac == null ? 0.6 : frontFrac);
+        game.state = 'playing';
+        game.shot = null;
+        game.effects.length = 0;
+        game.popTimer = 0;
+        game.popDepth = 0;
+      },
+      restart: function () {
+        restartLevel();
+      }
+    };
+  }
+
   function start() {
     resizeCanvas();
+    initLevel();
+    exposeDebug();
     bindEvents();
     updateRig();
     drawScene();
