@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Hamcheeks</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #14161f;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    touch-action: none;
+    cursor: crosshair;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+/*
+ * Hamcheeks - single-file game skeleton.
+ * Date: 2026-12-22
+ * MIT-licensed base: none yet
+ */
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+
+  var view = { width: 0, height: 0, dpr: 1 };
+  var hamster = { x: 0, y: 0, radius: 48 };
+  var pointer = { x: 0, y: 0, active: false };
+  var hasPointer = false;
+  var aim = { angle: -Math.PI / 2 };
+
+  var COLORS = {
+    backgroundTop: '#1b1f2c',
+    backgroundBottom: '#10121a',
+    title: '#f4e6d0',
+    aimLine: 'rgba(255, 236, 200, 0.75)',
+    pointer: 'rgba(255, 236, 200, 0.9)',
+    fur: '#d98a4e',
+    furDark: '#b96f3a',
+    belly: '#f6ddb8',
+    cheek: 'rgba(242, 145, 145, 0.9)',
+    innerEar: '#ef9aa0',
+    eye: '#2a1c14',
+    eyeShine: '#ffffff',
+    nose: '#7d4530'
+  };
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function resizeCanvas() {
+    var width = Math.max(1, window.innerWidth);
+    var height = Math.max(1, window.innerHeight);
+    var dpr = Math.max(1, window.devicePixelRatio || 1);
+
+    view.width = width;
+    view.height = height;
+    view.dpr = dpr;
+
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    placeHamster();
+    if (!hasPointer) {
+      pointer.x = hamster.x;
+      pointer.y = Math.max(hamster.radius * 2.5, hamster.y - hamster.radius * 3);
+      pointer.active = true;
+    } else {
+      pointer.x = clamp(pointer.x, 0, width);
+      pointer.y = clamp(pointer.y, 0, height);
+    }
+    updateAim();
+  }
+
+  function placeHamster() {
+    var side = Math.min(view.width, view.height);
+    hamster.radius = Math.max(28, side * 0.14);
+    hamster.x = view.width / 2;
+    hamster.y = view.height - hamster.radius * 1.9;
+  }
+
+  function updatePointerFromEvent(event) {
+    var rect = canvas.getBoundingClientRect();
+    pointer.x = clamp(event.clientX - rect.left, 0, view.width);
+    pointer.y = clamp(event.clientY - rect.top, 0, view.height);
+    pointer.active = true;
+    hasPointer = true;
+    updateAim();
+  }
+
+  function handlePointerDown(event) {
+    updatePointerFromEvent(event);
+    if (canvas.setPointerCapture) {
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch (error) {
+        // Pointer capture can fail for synthetic or stale pointers.
+      }
+    }
+  }
+
+  function handlePointerMove(event) {
+    updatePointerFromEvent(event);
+  }
+
+  function handlePointerUp(event) {
+    updatePointerFromEvent(event);
+  }
+
+  function preventTouchScroll(event) {
+    event.preventDefault();
+  }
+
+  function updateAim() {
+    var dx = pointer.x - hamster.x;
+    var dy = pointer.y - hamster.y;
+    if (pointer.active && (dx !== 0 || dy !== 0)) {
+      aim.angle = Math.atan2(dy, dx);
+    }
+  }
+
+  function drawBackground() {
+    var gradient = ctx.createLinearGradient(0, 0, 0, view.height);
+    gradient.addColorStop(0, COLORS.backgroundTop);
+    gradient.addColorStop(1, COLORS.backgroundBottom);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, view.width, view.height);
+  }
+
+  function drawHud() {
+    var side = Math.min(view.width, view.height);
+    var fontSize = clamp(side * 0.05, 18, 34);
+    var padding = Math.max(14, side * 0.04);
+
+    ctx.save();
+    ctx.fillStyle = COLORS.title;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = '700 ' + fontSize + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillText('Hamcheeks', padding, padding);
+    ctx.restore();
+  }
+
+  function drawAimLine() {
+    var r = hamster.radius;
+    var dx = pointer.x - hamster.x;
+    var dy = pointer.y - hamster.y;
+    var distance = Math.sqrt(dx * dx + dy * dy);
+    if (distance < 1) {
+      return;
+    }
+
+    var start = r * 1.02;
+    var end = Math.min(distance, start + r * 2.2);
+    if (end <= start) {
+      return;
+    }
+
+    var ux = dx / distance;
+    var uy = dy / distance;
+
+    ctx.save();
+    ctx.strokeStyle = COLORS.aimLine;
+    ctx.lineWidth = Math.max(3, r * 0.075);
+    ctx.lineCap = 'round';
+    ctx.setLineDash([Math.max(8, r * 0.22), Math.max(8, r * 0.18)]);
+    ctx.beginPath();
+    ctx.moveTo(hamster.x + ux * start, hamster.y + uy * start);
+    ctx.lineTo(hamster.x + ux * end, hamster.y + uy * end);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPointerMarker() {
+    var r = Math.max(4, hamster.radius * 0.09);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(pointer.x, pointer.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 236, 200, 0.18)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(2, r * 0.45);
+    ctx.strokeStyle = COLORS.pointer;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawHamster() {
+    var r = hamster.radius;
+    var x = hamster.x;
+    var y = hamster.y;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS.fur;
+    ctx.fill();
+    ctx.lineWidth = Math.max(2, r * 0.05);
+    ctx.strokeStyle = COLORS.furDark;
+    ctx.stroke();
+
+    ctx.rotate(aim.angle + Math.PI / 2);
+
+    drawCircle(-r * 0.58, -r * 0.62, r * 0.3, COLORS.fur);
+    drawCircle(r * 0.58, -r * 0.62, r * 0.3, COLORS.fur);
+    drawCircle(-r * 0.58, -r * 0.62, r * 0.15, COLORS.innerEar);
+    drawCircle(r * 0.58, -r * 0.62, r * 0.15, COLORS.innerEar);
+
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.3, r * 0.58, r * 0.44, 0, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS.belly;
+    ctx.fill();
+
+    drawCircle(-r * 0.54, r * 0.08, r * 0.25, COLORS.cheek);
+    drawCircle(r * 0.54, r * 0.08, r * 0.25, COLORS.cheek);
+
+    drawCircle(-r * 0.3, -r * 0.16, r * 0.1, COLORS.eye);
+    drawCircle(r * 0.3, -r * 0.16, r * 0.1, COLORS.eye);
+    drawCircle(-r * 0.33, -r * 0.2, r * 0.035, COLORS.eyeShine);
+    drawCircle(r * 0.27, -r * 0.2, r * 0.035, COLORS.eyeShine);
+
+    ctx.beginPath();
+    ctx.ellipse(0, -r * 0.42, r * 0.11, r * 0.085, 0, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS.nose;
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawCircle(x, y, radius, color) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function drawScene() {
+    ctx.clearRect(0, 0, view.width, view.height);
+    drawBackground();
+    drawHud();
+    drawAimLine();
+    drawPointerMarker();
+    drawHamster();
+  }
+
+  function renderFrame() {
+    drawScene();
+    window.requestAnimationFrame(renderFrame);
+  }
+
+  function bindEvents() {
+    canvas.addEventListener('pointerdown', handlePointerDown, { passive: false });
+    canvas.addEventListener('pointermove', handlePointerMove, { passive: false });
+    canvas.addEventListener('pointerup', handlePointerUp, { passive: false });
+    canvas.addEventListener('pointercancel', handlePointerUp, { passive: false });
+    canvas.addEventListener('touchmove', preventTouchScroll, { passive: false });
+    canvas.addEventListener('gesturestart', preventTouchScroll, { passive: false });
+    canvas.addEventListener('gesturechange', preventTouchScroll, { passive: false });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('orientationchange', resizeCanvas);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', resizeCanvas);
+    }
+  }
+
+  function start() {
+    resizeCanvas();
+    bindEvents();
+    renderFrame();
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
