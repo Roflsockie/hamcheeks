@@ -47,6 +47,20 @@
   var pointer = { x: 0, y: 0, active: false };
   var hasPointer = false;
   var aim = { angle: -Math.PI / 2 };
+  var motion = {
+    breathe: 0,
+    puff: 0,
+    puffTarget: 0,
+    recoilTime: 0,
+    recoilActive: false
+  };
+  var lastTime = 0;
+
+  var TURN_SPEED = 12;
+  var PUFF_UP_SPEED = 12;
+  var PUFF_DOWN_SPEED = 7;
+  var BREATH_PERIOD = 2;
+  var RECOIL_DURATION = 0.32;
 
   var COLORS = {
     backgroundTop: '#1b1f2c',
@@ -55,13 +69,20 @@
     aimLine: 'rgba(255, 236, 200, 0.75)',
     pointer: 'rgba(255, 236, 200, 0.9)',
     fur: '#d98a4e',
+    furLight: '#f2b071',
     furDark: '#b96f3a',
-    belly: '#f6ddb8',
-    cheek: 'rgba(242, 145, 145, 0.9)',
-    innerEar: '#ef9aa0',
-    eye: '#2a1c14',
+    furStripe: '#8f5328',
+    tail: '#f2b071',
+    cheek: '#f2a6a0',
+    cheekLight: '#f8c6c0',
+    innerEar: '#f7b6b0',
+    eye: '#2a1c16',
     eyeShine: '#ffffff',
-    nose: '#7d4530'
+    nose: '#7a4a3c',
+    paw: '#f2a6a0',
+    pawLine: 'rgba(122, 74, 60, 0.55)',
+    whisker: 'rgba(246, 219, 184, 0.8)',
+    shadow: 'rgba(0, 0, 0, 0.35)'
   };
 
   function clamp(value, min, max) {
@@ -92,7 +113,6 @@
       pointer.x = clamp(pointer.x, 0, width);
       pointer.y = clamp(pointer.y, 0, height);
     }
-    updateAim();
   }
 
   function placeHamster() {
@@ -108,11 +128,11 @@
     pointer.y = clamp(event.clientY - rect.top, 0, view.height);
     pointer.active = true;
     hasPointer = true;
-    updateAim();
   }
 
   function handlePointerDown(event) {
     updatePointerFromEvent(event);
+    motion.puffTarget = 1;
     if (canvas.setPointerCapture) {
       try {
         canvas.setPointerCapture(event.pointerId);
@@ -128,18 +148,63 @@
 
   function handlePointerUp(event) {
     updatePointerFromEvent(event);
+    if (motion.puffTarget === 1) {
+      motion.puffTarget = 0;
+      motion.recoilTime = 0;
+      motion.recoilActive = true;
+    }
   }
 
   function preventTouchScroll(event) {
     event.preventDefault();
   }
 
-  function updateAim() {
-    var dx = pointer.x - hamster.x;
-    var dy = pointer.y - hamster.y;
-    if (pointer.active && (dx !== 0 || dy !== 0)) {
-      aim.angle = Math.atan2(dy, dx);
+  function updateHamster(dt) {
+    motion.breathe += dt;
+    if (motion.breathe > BREATH_PERIOD) {
+      motion.breathe -= BREATH_PERIOD;
     }
+
+    if (pointer.active) {
+      var dx = pointer.x - hamster.x;
+      var dy = pointer.y - hamster.y;
+      if (dx !== 0 || dy !== 0) {
+        var target = Math.atan2(dy, dx);
+        var diff = Math.atan2(Math.sin(target - aim.angle), Math.cos(target - aim.angle));
+        var maxStep = TURN_SPEED * dt;
+        aim.angle += clamp(diff, -maxStep, maxStep);
+        aim.angle = Math.atan2(Math.sin(aim.angle), Math.cos(aim.angle));
+      }
+    }
+
+    var puffSpeed = motion.puffTarget > motion.puff ? PUFF_UP_SPEED : PUFF_DOWN_SPEED;
+    motion.puff += (motion.puffTarget - motion.puff) * Math.min(1, dt * puffSpeed);
+
+    if (motion.recoilActive) {
+      motion.recoilTime += dt;
+      if (motion.recoilTime >= RECOIL_DURATION) {
+        motion.recoilTime = RECOIL_DURATION;
+        motion.recoilActive = false;
+      }
+    }
+  }
+
+  function getHeadRecoil() {
+    if (!motion.recoilActive && motion.recoilTime <= 0) {
+      return 0;
+    }
+    var t = clamp(motion.recoilTime / RECOIL_DURATION, 0, 1);
+    return -Math.sin(t * Math.PI) * (1 - t);
+  }
+
+  function getNosePoint() {
+    var r = hamster.radius;
+    var headBack = getHeadRecoil() * r * 0.10;
+    var noseX = r * (0.66 + 0.48 * 1.04) + headBack;
+    return {
+      x: hamster.x + Math.cos(aim.angle) * noseX,
+      y: hamster.y + Math.sin(aim.angle) * noseX
+    };
   }
 
   function drawBackground() {
@@ -166,21 +231,16 @@
 
   function drawAimLine() {
     var r = hamster.radius;
-    var dx = pointer.x - hamster.x;
-    var dy = pointer.y - hamster.y;
-    var distance = Math.sqrt(dx * dx + dy * dy);
-    if (distance < 1) {
+    var nose = getNosePoint();
+    var ux = Math.cos(aim.angle);
+    var uy = Math.sin(aim.angle);
+    var dx = pointer.x - nose.x;
+    var dy = pointer.y - nose.y;
+    var along = dx * ux + dy * uy;
+    var length = Math.min(along, r * 2.2);
+    if (length <= 1) {
       return;
     }
-
-    var start = r * 1.02;
-    var end = Math.min(distance, start + r * 2.2);
-    if (end <= start) {
-      return;
-    }
-
-    var ux = dx / distance;
-    var uy = dy / distance;
 
     ctx.save();
     ctx.strokeStyle = COLORS.aimLine;
@@ -188,8 +248,8 @@
     ctx.lineCap = 'round';
     ctx.setLineDash([Math.max(8, r * 0.22), Math.max(8, r * 0.18)]);
     ctx.beginPath();
-    ctx.moveTo(hamster.x + ux * start, hamster.y + uy * start);
-    ctx.lineTo(hamster.x + ux * end, hamster.y + uy * end);
+    ctx.moveTo(nose.x, nose.y);
+    ctx.lineTo(nose.x + ux * length, nose.y + uy * length);
     ctx.stroke();
     ctx.restore();
   }
@@ -212,49 +272,124 @@
     var r = hamster.radius;
     var x = hamster.x;
     var y = hamster.y;
+    var puff = motion.puff;
+    var breath = 1.015 - 0.015 * Math.cos((motion.breathe / BREATH_PERIOD) * Math.PI * 2);
+
+    // Shadow stays in screen space, slightly below the hamster.
+    ctx.save();
+    ctx.fillStyle = COLORS.shadow;
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 0.38, r * 1.05, r * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     ctx.save();
     ctx.translate(x, y);
+    ctx.rotate(aim.angle);
 
+    // Tail nub at the rear: a light, slightly flattened tuft.
+    drawEllipse(-r * 1.0, 0, r * 0.17, r * 0.13, 0, COLORS.tail);
+    drawEllipse(-r * 0.96, 0, r * 0.10, r * 0.07, 0, COLORS.cheekLight);
+
+    // Back paws peek out behind the body.
+    drawPaw(-r * 0.52, -r * 0.62, r, -0.55);
+    drawPaw(-r * 0.52, r * 0.62, r, 0.55);
+
+    // Big oval body: wider at the rear, with breathing and a soft squash when puffed.
+    ctx.save();
+    ctx.scale(breath * (1 - 0.04 * puff), breath * (1 + 0.07 * puff));
+    drawEllipse(-r * 0.38, 0, r * 0.58, r * 0.66, 0, COLORS.fur);
+    drawEllipse(r * 0.02, 0, r * 0.66, r * 0.58, 0, COLORS.fur);
+    drawEllipse(-r * 0.22, 0, r * 0.64, r * 0.46, 0, COLORS.furLight);
+    drawEllipse(-r * 0.24, 0, r * 0.64, r * 0.085, 0, COLORS.furStripe);
+    ctx.restore();
+
+    // Cheek bulges on the left and right sides.
+    var cheekX = r * (0.16 + 0.08 * puff);
+    var cheekY = r * (0.50 + 0.25 * puff);
+    var cheekR = r * 0.27 * (1 + 0.45 * puff);
+    drawCircle(cheekX, -cheekY, cheekR, COLORS.cheek);
+    drawCircle(cheekX, cheekY, cheekR, COLORS.cheek);
+    drawCircle(cheekX + cheekR * 0.18, -cheekY - cheekR * 0.22, cheekR * 0.42, COLORS.cheekLight);
+    drawCircle(cheekX + cheekR * 0.18, cheekY + cheekR * 0.22, cheekR * 0.42, COLORS.cheekLight);
+
+    // Head circle at the front, overlapping the body.
+    var headR = r * 0.48;
+    var headX = r * 0.66 + getHeadRecoil() * r * 0.10;
+    drawCircle(headX, 0, headR, COLORS.fur);
+    drawEllipse(headX - headR * 0.08, 0, headR * 0.78, headR * 0.62, 0, COLORS.furLight);
+
+    // Ears on the front sides of the head, about 40 degrees off forward.
+    var earAngle = 0.70;
+    var earUx = Math.cos(earAngle);
+    var earUy = Math.sin(earAngle);
+    var earDx = headX + earUx * headR;
+    var earDy = earUy * headR;
+    var earR = r * 0.17;
+    drawEllipse(earDx, -earDy, earR, earR * 0.78, -earAngle, COLORS.furDark);
+    drawEllipse(earDx, earDy, earR, earR * 0.78, earAngle, COLORS.furDark);
+    drawEllipse(earDx + earUx * earR * 0.12, -earDy - earUy * earR * 0.12, earR * 0.6, earR * 0.45, -earAngle, COLORS.innerEar);
+    drawEllipse(earDx + earUx * earR * 0.12, earDy + earUy * earR * 0.12, earR * 0.6, earR * 0.45, earAngle, COLORS.innerEar);
+
+    // Tiny dark glossy eyes on the side edges of the head, close to the front.
+    var eyeX = headX + headR * 0.24;
+    var eyeY = headR * 0.97;
+    var eyeR = r * 0.08;
+    drawCircle(eyeX, -eyeY, eyeR, COLORS.eye);
+    drawCircle(eyeX, eyeY, eyeR, COLORS.eye);
+    drawCircle(eyeX + eyeR * 0.25, -eyeY - eyeR * 0.3, eyeR * 0.34, COLORS.eyeShine);
+    drawCircle(eyeX + eyeR * 0.25, eyeY - eyeR * 0.3, eyeR * 0.34, COLORS.eyeShine);
+
+    // Nose at the very front tip.
+    var noseX = headX + headR * 1.0;
+    drawEllipse(noseX, 0, r * 0.09, r * 0.075, 0, COLORS.nose);
+    drawCircle(noseX + r * 0.015, -r * 0.025, r * 0.025, 'rgba(255, 220, 200, 0.5)');
+
+    // Two short light whiskers on each side, from under the nose.
+    ctx.save();
+    ctx.strokeStyle = COLORS.whisker;
+    ctx.lineWidth = Math.max(1.5, r * 0.025);
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fillStyle = COLORS.fur;
-    ctx.fill();
-    ctx.lineWidth = Math.max(2, r * 0.05);
-    ctx.strokeStyle = COLORS.furDark;
+    ctx.moveTo(headX + headR * 0.70, -headR * 0.55);
+    ctx.lineTo(headX + headR * 1.22, -headR * 0.92);
+    ctx.moveTo(headX + headR * 0.64, -headR * 0.72);
+    ctx.lineTo(headX + headR * 1.05, -headR * 1.28);
+    ctx.moveTo(headX + headR * 0.70, headR * 0.55);
+    ctx.lineTo(headX + headR * 1.22, headR * 0.92);
+    ctx.moveTo(headX + headR * 0.64, headR * 0.72);
+    ctx.lineTo(headX + headR * 1.05, headR * 1.28);
     ctx.stroke();
+    ctx.restore();
 
-    ctx.rotate(aim.angle + Math.PI / 2);
+    // Front paws peek out at the front sides.
+    drawPaw(r * 0.55, -r * 0.62, r, -0.55);
+    drawPaw(r * 0.55, r * 0.62, r, 0.55);
 
-    drawCircle(-r * 0.58, -r * 0.62, r * 0.3, COLORS.fur);
-    drawCircle(r * 0.58, -r * 0.62, r * 0.3, COLORS.fur);
-    drawCircle(-r * 0.58, -r * 0.62, r * 0.15, COLORS.innerEar);
-    drawCircle(r * 0.58, -r * 0.62, r * 0.15, COLORS.innerEar);
+    ctx.restore();
+  }
 
+  function drawPaw(x, y, r, rotation) {
+    drawEllipse(x, y, r * 0.17, r * 0.10, rotation, COLORS.paw);
+    ctx.save();
+    ctx.strokeStyle = COLORS.pawLine;
+    ctx.lineWidth = Math.max(1.2, r * 0.02);
     ctx.beginPath();
-    ctx.ellipse(0, r * 0.3, r * 0.58, r * 0.44, 0, 0, Math.PI * 2);
-    ctx.fillStyle = COLORS.belly;
-    ctx.fill();
-
-    drawCircle(-r * 0.54, r * 0.08, r * 0.25, COLORS.cheek);
-    drawCircle(r * 0.54, r * 0.08, r * 0.25, COLORS.cheek);
-
-    drawCircle(-r * 0.3, -r * 0.16, r * 0.1, COLORS.eye);
-    drawCircle(r * 0.3, -r * 0.16, r * 0.1, COLORS.eye);
-    drawCircle(-r * 0.33, -r * 0.2, r * 0.035, COLORS.eyeShine);
-    drawCircle(r * 0.27, -r * 0.2, r * 0.035, COLORS.eyeShine);
-
-    ctx.beginPath();
-    ctx.ellipse(0, -r * 0.42, r * 0.11, r * 0.085, 0, 0, Math.PI * 2);
-    ctx.fillStyle = COLORS.nose;
-    ctx.fill();
-
+    ctx.ellipse(x, y, r * 0.17, r * 0.10, rotation, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
 
   function drawCircle(x, y, radius, color) {
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function drawEllipse(x, y, rx, ry, rotation, color) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, rotation, 0, Math.PI * 2);
     ctx.fillStyle = color;
     ctx.fill();
   }
@@ -268,7 +403,11 @@
     drawHamster();
   }
 
-  function renderFrame() {
+  function renderFrame(timestamp) {
+    var now = timestamp || 0;
+    var dt = clamp((now - lastTime) / 1000, 0, 0.05);
+    lastTime = now;
+    updateHamster(dt);
     drawScene();
     window.requestAnimationFrame(renderFrame);
   }
