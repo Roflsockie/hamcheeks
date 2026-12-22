@@ -1691,7 +1691,7 @@ Hamcheeks.registerPack = function (levels) {
         if (shot.item === 'bomb') {
           // Remove touched seed and all within ~1.6 seed radii.
           var hitS = chain[hit] ? chain[hit].s : 0;
-          var rad = game.seedR * 1.6;
+          var rad = game.seedR * 2.6;
           var removed = 0;
           for (var j = chain.length - 1; j >= 0; j--) {
             if (Math.abs(chain[j].s - hitS) <= rad) {
@@ -1705,8 +1705,12 @@ Hamcheeks.registerPack = function (levels) {
           if (!reducedMotion) {
             scorePulseVal = 1;
           }
-          game.effects.push({ type: 'flash', x: hx, y: hy, t: 0, dur: 0.3, delay: 0, color: 3, depth: 1 });
+          game.effects.push({ type: 'bombBlast', x: hx, y: hy, t: 0, dur: 0.25, delay: 0, color: 3, depth: 1, radius: rad });
           playBomb();
+          if (!reducedMotion) {
+            shakeAmp = 3;
+            shakeT = 0.12;
+          }
           // give back part a small recoil if there is a split point nearby
           var recoilIdx = -1;
           for (var ri = 0; ri < chain.length; ri++) {
@@ -2271,6 +2275,29 @@ Hamcheeks.registerPack = function (levels) {
         ctx.strokeStyle = 'rgba(255, 246, 226, ' + (0.55 * (1 - fk)) + ')';
         ctx.lineWidth = Math.max(1.5, 3 * (game.unit || 1) * (1 - fk) + 0.8);
         ctx.stroke();
+        ctx.restore();
+      } else if (e.type === 'bombBlast') {
+        ctx.save();
+        var bk = e.t / e.dur;
+        var maxR = (e.radius || game.seedR * 2.6);
+        // Expanding ring in warm orange.
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, maxR * (0.15 + 0.85 * bk), 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 150, 70, ' + (0.9 * (1 - bk)) + ')';
+        ctx.lineWidth = Math.max(2, 5 * (game.unit || 1) * (1 - bk * 0.6));
+        ctx.stroke();
+        // Sparks.
+        var sparkCount = 8;
+        for (var sp = 0; sp < sparkCount; sp++) {
+          var ang = (Math.PI * 2 * sp) / sparkCount + e.x * 0.001;
+          var dist = maxR * 0.9 * bk;
+          var sx = e.x + Math.cos(ang) * dist;
+          var sy = e.y + Math.sin(ang) * dist;
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(1, game.seedR * 0.22 * (1 - bk)), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 200, 110, ' + (1 - bk) + ')';
+          ctx.fill();
+        }
         ctx.restore();
       }
     }
