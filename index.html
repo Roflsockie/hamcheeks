@@ -619,6 +619,17 @@ Hamcheeks.registerPack = function (levels) {
   var aim = { angle: -Math.PI / 2 };
   var lastTime = 0;
 
+  // Sound and juice state.
+  var reducedMotion = false;
+  var audioCtx = null;
+  var audioMaster = null;
+  var audioMuted = false;
+  var audioUnlocked = false;
+  var lastSoundName = null;
+  var shakeAmp = 0;
+  var shakeT = 0;
+  var scorePulseVal = 0;
+
   var TURN_SPEED = 12;
   var BREATH_PERIOD = 2;
   var ART_UNIT = 58; // hamster.radius / ART_UNIT = rig scale
@@ -920,6 +931,19 @@ Hamcheeks.registerPack = function (levels) {
 
   function handlePointerDown(event) {
     updatePointerFromEvent(event);
+    unlockAudio();
+    // Mute button hit test (top-right corner).
+    var side = Math.min(view.width, view.height);
+    var small = clamp(side * 0.027, 13, 19);
+    var titleSize = clamp(side * 0.05, 18, 34);
+    var padding = Math.max(14, side * 0.04);
+    var btnR = Math.max(10, small * 0.75);
+    var btnX = view.width - padding - btnR;
+    var btnY = padding + titleSize + 4 + small * 0.6;
+    if (Math.hypot(pointer.x - btnX, pointer.y - btnY) <= btnR + 6) {
+      setMuted(!audioMuted);
+      return;
+    }
     if (game.state === 'win') {
       goNextLevel();
       return;
@@ -1382,6 +1406,7 @@ Hamcheeks.registerPack = function (levels) {
     startChain(levelSequence(game.level), FRONT_FRAC);
     game.loaded = pickColor();
     syncBadge();
+    playLevelStart();
   }
 
   function restartLevel() {
@@ -1439,6 +1464,7 @@ Hamcheeks.registerPack = function (levels) {
     game.lastShotT = anim.time;
     game.loaded = pickColor();
     syncBadge();
+    playShot(game.shot.color);
     return true;
   }
 
@@ -1485,11 +1511,29 @@ Hamcheeks.registerPack = function (levels) {
     var removed = chain.splice(from, to - from + 1);
     // Score: 10 per popped seed, 5 extra for each seed beyond three.
     game.score += 10 * removed.length + 5 * Math.max(0, removed.length - 3);
+    if (!reducedMotion) {
+      scorePulseVal = 1;
+    }
+    playPop(depth || 1);
+    if (!reducedMotion && removed.length >= 5) {
+      shakeAmp = Math.min(4, 2 + removed.length * 0.08);
+      shakeT = 0.15;
+    }
     for (var i = 0; i < removed.length; i++) {
       var p = game.track.at(removed[i].s);
       // Higher chains pop in steps: each extra group of three waits a little.
       var delay = removed.length > 3 ? Math.floor(i / 3) * 0.09 : 0;
       game.effects.push({ type: 'burst', x: p.x, y: p.y, t: 0, dur: 0.32, delay: delay, color: removed[i].color, depth: depth });
+      // Crumbs: 8 small particles in the seed colour.
+      for (var c = 0; c < 8; c++) {
+        var a = (Math.PI * 2 * c) / 8 + (i * 0.37);
+        var spd = (40 + c * 7) * (game.unit || 1);
+        game.effects.push({ type: 'crumb', x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, t: 0, dur: 0.4, delay: delay, color: removed[i].color, depth: depth });
+      }
+    }
+    if (removed.length >= 4) {
+      var mid = game.track.at(removed[Math.floor(removed.length / 2)].s);
+      game.effects.push({ type: 'flash', x: mid.x, y: mid.y, t: 0, dur: 0.24, delay: 0, color: removed[Math.floor(removed.length / 2)].color, depth: depth });
     }
     if (from > 0 && from < chain.length) {
       chain[from - 1].recoil = 0.4; // back part rolls back a little, then resumes
@@ -1530,6 +1574,7 @@ Hamcheeks.registerPack = function (levels) {
     var pt = game.track.at(sIns);
     game.effects.push({ type: 'ring', x: pt.x, y: pt.y, t: 0, dur: 0.22, delay: 0, color: color });
     game.popDepth = 0;
+    playInsert();
     var run = findMatchAt(k);
     if (run) {
       popRun(run.from, run.to, 1);
@@ -1664,6 +1709,12 @@ Hamcheeks.registerPack = function (levels) {
         e.delay -= dt;
         continue;
       }
+      if (e.type === 'crumb') {
+        e.vy += 180 * (game.unit || 1) * dt;
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        e.vx *= Math.pow(0.9, dt * 60);
+      }
       e.t += dt;
       if (e.t >= e.dur) {
         fx.splice(i, 1);
@@ -1675,7 +1726,15 @@ Hamcheeks.registerPack = function (levels) {
     game.shot = null;
     if (state === 'win') {
       game.score += LEVEL_CLEAR_BONUS;
+      if (!reducedMotion) {
+        scorePulseVal = 1;
+      }
       game.totalScore += game.score;
+      playWin();
+    } else if (state === 'loss') {
+      playLose();
+    }
+    if (state === 'win') {
       if (game.levelIndex >= game.levels.length - 1) {
         game.state = 'complete';
       } else {
@@ -1775,7 +1834,17 @@ Hamcheeks.registerPack = function (levels) {
     ctx.textAlign = 'right';
     ctx.font = '600 ' + scoreSize + 'px ' + font;
     ctx.fillStyle = 'rgba(244, 230, 208, 0.86)';
-    ctx.fillText('Очки: ' + game.score, right, padding + 2);
+    if (!reducedMotion && scorePulseVal > 0) {
+      var sc = 1 + 0.18 * scorePulseVal;
+      ctx.save();
+      ctx.translate(right, padding + 2 + scoreSize * 0.5);
+      ctx.scale(sc, sc);
+      ctx.translate(-right, -(padding + 2 + scoreSize * 0.5));
+      ctx.fillText('Очки: ' + game.score, right, padding + 2);
+      ctx.restore();
+    } else {
+      ctx.fillText('Очки: ' + game.score, right, padding + 2);
+    }
 
     // Seeds left on the track: small seed icon and number.
     var seeds = String(game.chain.length);
@@ -1793,6 +1862,44 @@ Hamcheeks.registerPack = function (levels) {
     ctx.stroke();
     ctx.fillStyle = 'rgba(244, 230, 208, 0.86)';
     ctx.fillText(seeds, right, seedY);
+
+    // Mute button in the top-right corner.
+    var btnR = Math.max(10, small * 0.75);
+    var btnX = view.width - padding - btnR;
+    var btnY = padding + titleSize + 4 + small * 0.6;
+    ctx.beginPath();
+    ctx.arc(btnX, btnY, btnR, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.10)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, btnR * 0.18);
+    ctx.strokeStyle = 'rgba(244, 230, 208, 0.55)';
+    ctx.stroke();
+    // Speaker icon.
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.85)';
+    var w = btnR * 0.35;
+    var h = btnR * 0.5;
+    ctx.fillRect(btnX - w - btnR * 0.15, btnY - h / 2, w, h);
+    ctx.beginPath();
+    ctx.moveTo(btnX - btnR * 0.15, btnY - h / 2);
+    ctx.lineTo(btnX + btnR * 0.25, btnY - btnR * 0.55);
+    ctx.lineTo(btnX + btnR * 0.25, btnY + btnR * 0.55);
+    ctx.lineTo(btnX - btnR * 0.15, btnY + h / 2);
+    ctx.closePath();
+    ctx.fill();
+    if (audioMuted) {
+      ctx.beginPath();
+      ctx.moveTo(btnX - btnR * 0.6, btnY - btnR * 0.6);
+      ctx.lineTo(btnX + btnR * 0.6, btnY + btnR * 0.6);
+      ctx.lineWidth = Math.max(1.5, btnR * 0.22);
+      ctx.strokeStyle = 'rgba(244, 230, 208, 0.9)';
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(btnX + btnR * 0.35, btnY, btnR * 0.35, -0.7, 0.7);
+      ctx.lineWidth = Math.max(1.2, btnR * 0.16);
+      ctx.strokeStyle = 'rgba(244, 230, 208, 0.75)';
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -1993,10 +2100,32 @@ Hamcheeks.registerPack = function (levels) {
           ctx.fillStyle = pr.color;
           ctx.fill();
         }
+                ctx.restore();
+      } else if (e.type === 'crumb') {
+        ctx.save();
+        var ck = e.t / e.dur;
+        ctx.globalAlpha = Math.max(0, 1 - ck);
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, Math.max(1, game.seedR * 0.18 * (1 - ck * 0.6)), 0, Math.PI * 2);
+        var cpr = PROJECTILES[e.color] || PROJECTILES[0];
+        ctx.fillStyle = cpr.color;
+        ctx.fill();
+        ctx.restore();
+      } else if (e.type === 'flash') {
+        ctx.save();
+        var fk = e.t / e.dur;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, game.seedR * (1.4 + fk * 2.2), 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 246, 226, ' + (0.55 * (1 - fk)) + ')';
+        ctx.lineWidth = Math.max(1.5, 3 * (game.unit || 1) * (1 - fk) + 0.8);
+        ctx.stroke();
         ctx.restore();
       }
     }
   }
+
+
+
 
   function drawStateOverlay() {
     if (game.state === 'playing') {
@@ -2071,6 +2200,15 @@ Hamcheeks.registerPack = function (levels) {
 
   function drawScene() {
     ctx.clearRect(0, 0, view.width, view.height);
+    if (shakeT > 0 && !reducedMotion) {
+      var k = shakeT / 0.15;
+      var sx = (Math.random() * 2 - 1) * shakeAmp * k;
+      var sy = (Math.random() * 2 - 1) * shakeAmp * k;
+      ctx.save();
+      ctx.translate(sx, sy);
+    } else {
+      ctx.save();
+    }
     drawBackground();
     drawTrack();
     drawChain();
@@ -2081,12 +2219,19 @@ Hamcheeks.registerPack = function (levels) {
     drawAimLine();
     drawPointerMarker();
     drawStateOverlay();
+    ctx.restore();
   }
 
   function renderFrame(timestamp) {
     var now = timestamp || 0;
     var dt = clamp((now - lastTime) / 1000, 0, 0.05);
     lastTime = now;
+    if (shakeT > 0) {
+      shakeT = Math.max(0, shakeT - dt);
+    }
+    if (scorePulseVal > 0) {
+      scorePulseVal = Math.max(0, scorePulseVal - dt * 4);
+    }
     updateHamster(dt);
     updateGame(dt);
     updateRig();
@@ -2111,6 +2256,7 @@ Hamcheeks.registerPack = function (levels) {
 
     // Hidden skin test buttons: keys 1-5. Also window.setSkin(name).
     window.addEventListener('keydown', function (event) {
+      unlockAudio();
       var index = '12345'.indexOf(event.key);
       if (index >= 0) {
         setSkin(SKIN_ORDER[index]);
@@ -2184,13 +2330,180 @@ Hamcheeks.registerPack = function (levels) {
         loadLevel(clamp((number | 0) - 1, 0, game.levels.length - 1));
         return game.level ? game.level.id : 0;
       },
+      sound: function (flag) {
+        if (typeof flag === 'boolean') {
+          setMuted(!flag);
+          return audioMuted;
+        }
+        if (typeof flag === 'string') {
+          var map = { shot: playShot, insert: playInsert, pop: function () { playPop(1); }, win: playWin, lose: playLose, levelStart: playLevelStart };
+          if (map[flag]) {
+            map[flag]();
+          }
+          return lastSoundName;
+        }
+        return audioMuted;
+      },
+      lastSound: function () {
+        return lastSoundName;
+      },
       restart: function () {
         restartLevel();
       }
     };
   }
 
+  // ---------- Audio (WebAudio, no files) ----------
+  function unlockAudio() {
+    if (audioUnlocked) {
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return;
+    }
+    try {
+      var Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) {
+        return;
+      }
+      audioCtx = new Ctor();
+      audioMaster = audioCtx.createGain();
+      audioMaster.gain.value = audioMuted ? 0 : 0.6;
+      audioMaster.connect(audioCtx.destination);
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      audioUnlocked = true;
+    } catch (error) {
+      // Autoplay or construction failed; stay quiet.
+    }
+  }
+
+  function setMuted(flag) {
+    audioMuted = !!flag;
+    try {
+      localStorage.setItem('hamcheeks.muted', audioMuted ? '1' : '0');
+    } catch (error) {
+      // Storage may be unavailable; ignore.
+    }
+    if (audioMaster) {
+      audioMaster.gain.value = audioMuted ? 0 : 0.6;
+    }
+  }
+
+  function tone(freq, dur, type, gain, delay, sweepTo) {
+    if (audioMuted || !audioCtx) {
+      return;
+    }
+    var t0 = audioCtx.currentTime + (delay || 0);
+    var osc = audioCtx.createOscillator();
+    var g = audioCtx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(Math.max(1, freq), t0);
+    if (sweepTo) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(1, sweepTo), t0 + dur);
+    }
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(gain || 0.1, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g);
+    g.connect(audioMaster);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.03);
+  }
+
+  function playShot(color) {
+    if (audioMuted) {
+      return;
+    }
+    unlockAudio();
+    if (!audioCtx) {
+      return;
+    }
+    var base = 360 + (color || 0) * 90;
+    tone(base, 0.09, 'triangle', 0.12, 0, base * 0.55);
+    lastSoundName = 'shot';
+  }
+
+  function playInsert() {
+    if (audioMuted) {
+      return;
+    }
+    unlockAudio();
+    if (!audioCtx) {
+      return;
+    }
+    tone(660, 0.05, 'sine', 0.08);
+    lastSoundName = 'insert';
+  }
+
+  function playPop(depth) {
+    if (audioMuted) {
+      return;
+    }
+    unlockAudio();
+    if (!audioCtx) {
+      return;
+    }
+    var f = 740 + (depth || 1) * 110;
+    tone(f, 0.1, 'sine', 0.12, 0, f * 1.05);
+    lastSoundName = 'pop';
+  }
+
+  function playWin() {
+    if (audioMuted) {
+      return;
+    }
+    unlockAudio();
+    if (!audioCtx) {
+      return;
+    }
+    tone(523, 0.12, 'sine', 0.12, 0);
+    tone(659, 0.12, 'sine', 0.12, 0.12);
+    tone(784, 0.18, 'sine', 0.12, 0.24);
+    lastSoundName = 'win';
+  }
+
+  function playLose() {
+    if (audioMuted) {
+      return;
+    }
+    unlockAudio();
+    if (!audioCtx) {
+      return;
+    }
+    tone(392, 0.16, 'sine', 0.12, 0);
+    tone(262, 0.22, 'sine', 0.12, 0.16);
+    lastSoundName = 'lose';
+  }
+
+  function playLevelStart() {
+    if (audioMuted) {
+      return;
+    }
+    unlockAudio();
+    if (!audioCtx) {
+      return;
+    }
+    tone(784, 0.1, 'sine', 0.1, 0, 988);
+    lastSoundName = 'levelStart';
+  }
+
   function start() {
+    try {
+      if (localStorage.getItem('hamcheeks.muted') === '1') {
+        audioMuted = true;
+      }
+    } catch (error) {
+      // ignore
+    }
+    if (window.matchMedia) {
+      try {
+        reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      } catch (error) {
+        reducedMotion = false;
+      }
+    }
     collectLevels();
     resizeCanvas();
     loadLevel(0);
