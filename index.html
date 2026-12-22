@@ -589,6 +589,17 @@
 </g>
 </svg>
 <script>
+/* Level pack hook: levels/pack-01.js calls Hamcheeks.registerPack([...]). */
+window.Hamcheeks = window.Hamcheeks || {};
+Hamcheeks.packs = Hamcheeks.packs || [];
+Hamcheeks.registerPack = function (levels) {
+  if (Object.prototype.toString.call(levels) === '[object Array]') {
+    Hamcheeks.packs.push(levels);
+  }
+};
+</script>
+<script src="levels/pack-01.js"></script>
+<script>
 /*
  * Hamcheeks - single-file game skeleton.
  * Date: 2026-12-22
@@ -634,12 +645,18 @@
   var TRACE_EAR_R = { x: 235, y: 188 };
   var TRACE_TAIL = { x: 128, y: 392 };
 
-  // Level 1: one smooth track from the lower edge into the hole at top centre.
-  var LEVEL1 = {
-    colors: [0, 0, 1, 2, 2, 3, 3, 4, 0, 1, 1, 2, 3, 4, 4, 0, 0, 2, 1, 3, 3, 4, 1, 2, 4, 0, 1, 2],
-    frontFrac: 0.60, // initial front seed position along the track
-    speed: 18 // px per second at a 600 px short side
+  // Built-in fallback level, used when levels/pack-01.js is missing or empty.
+  var FALLBACK_LEVEL = {
+    id: 1,
+    name: 'Первый спуск',
+    route: [[0.25, 1.10], [0.12, 0.87], [0.14, 0.60], [0.38, 0.72], [0.68, 0.74], [0.90, 0.64], [0.92, 0.42], [0.80, 0.26], [0.62, 0.18], [0.50, 0.12]],
+    hole: [0.50, 0.12],
+    chain: 26,
+    colours: 4,
+    speed: 18
   };
+  var FRONT_FRAC = 0.62; // initial front seed position along the track
+  var LEVEL_CLEAR_BONUS = 100; // end-of-level score bonus
   var FIRE_COOLDOWN = 0.22; // seconds between shots
 
   var game = {
@@ -658,7 +675,12 @@
     shots: 0,
     lastShotT: -10,
     popTimer: 0,
-    popDepth: 0
+    popDepth: 0,
+    levels: [],
+    levelIndex: 0,
+    level: null,
+    score: 0,
+    totalScore: 0
   };
 
   var COLORS = {
@@ -898,8 +920,17 @@
 
   function handlePointerDown(event) {
     updatePointerFromEvent(event);
-    if (game.state !== 'playing') {
+    if (game.state === 'win') {
+      goNextLevel();
+      return;
+    }
+    if (game.state === 'loss') {
       restartLevel();
+      return;
+    }
+    if (game.state === 'complete') {
+      game.totalScore = 0;
+      loadLevel(0);
       return;
     }
     anim.puffTarget = 1;
@@ -1233,34 +1264,24 @@
   }
 
   function buildRoute() {
-    var w = view.width;
-    var h = view.height;
-    var side = Math.min(w, h);
-    var cx = w / 2;
-    var holeY = clamp(side * 0.15, side * 0.10, h * 0.20);
-    var trackBottom = hamster.y - hamster.traceScale * 203 - side * 0.16;
-    var span = Math.max(side * 0.45, trackBottom - holeY);
-    return [
-      [cx - side * 0.25, h + side * 0.10],
-      [cx - side * 0.38, h - side * 0.17],
-      [cx - side * 0.36, holeY + span * 0.78],
-      [cx - side * 0.12, holeY + span * 0.98],
-      [cx + side * 0.18, holeY + span * 1.00],
-      [cx + side * 0.42, holeY + span * 0.86],
-      [cx + side * 0.44, holeY + span * 0.50],
-      [cx + side * 0.30, holeY + span * 0.20],
-      [cx + side * 0.10, holeY + span * 0.08],
-      [cx, holeY]
-    ];
+    var lvl = game.level || game.levels[0] || FALLBACK_LEVEL;
+    var hole = lvl.hole || lvl.route[lvl.route.length - 1];
+    var route = [];
+    for (var i = 0; i < lvl.route.length; i++) {
+      route.push([lvl.route[i][0] * view.width, lvl.route[i][1] * view.height]);
+    }
+    route[route.length - 1] = [hole[0] * view.width, hole[1] * view.height];
+    return route;
   }
 
   function syncGameLayout() {
     var side = Math.min(view.width, view.height);
     var unit = side / 600;
+    var lvl = game.level || game.levels[0] || FALLBACK_LEVEL;
     game.unit = unit;
     game.seedR = Math.max(7, 10.5 * unit);
     game.spacing = game.seedR * 2.15;
-    game.speed = LEVEL1.speed * unit;
+    game.speed = (lvl.speed || 18) * unit;
     game.shotSpeed = 980 * unit;
     game.recoilSpeed = 54 * unit;
     var oldLen = game.track ? game.track.length : 0;
@@ -1286,22 +1307,95 @@
     game.chain = chain;
   }
 
-  function initLevel() {
-    startChain(LEVEL1.colors, LEVEL1.frontFrac);
+  // Collect levels from loaded packs. Built-in level 1 is the fallback.
+  function collectLevels() {
+    var list = [];
+    var packs = (window.Hamcheeks && window.Hamcheeks.packs) || [];
+    for (var i = 0; i < packs.length; i++) {
+      var pack = packs[i];
+      if (!pack || !pack.length) {
+        continue;
+      }
+      for (var j = 0; j < pack.length; j++) {
+        var lv = pack[j];
+        if (lv && lv.route && lv.route.length >= 4 && lv.chain > 0) {
+          list.push(lv);
+        }
+      }
+    }
+    if (!list.length) {
+      list.push(FALLBACK_LEVEL);
+    }
+    game.levels = list;
+  }
+
+  // Build a chain colour list from level size and colour count. Fixed per level,
+  // no runs of three at the start, some pairs so easy shots exist.
+  function levelSequence(level) {
+    var n = level.chain | 0;
+    var k = clamp(level.colours | 0, 3, PROJECTILES.length);
+    var seed = (((level.id || 1) * 2654435761) >>> 0) || 1;
+    function rnd() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    var out = [];
+    var last = -1;
+    var run = 0;
+    for (var i = 0; i < n; i++) {
+      var c = Math.floor(rnd() * k);
+      if (c === last) {
+        if (run >= 2) {
+          c = (c + 1 + Math.floor(rnd() * (k - 1))) % k;
+        } else if (rnd() < 0.45) {
+          c = last;
+        }
+      }
+      if (c === last) {
+        run++;
+      } else {
+        last = c;
+        run = 1;
+      }
+      out.push(c);
+    }
+    return out;
+  }
+
+  // Load a level by zero-based index: new track, chain, badge and score.
+  function loadLevel(index) {
+    if (!game.levels.length) {
+      collectLevels();
+    }
+    game.levelIndex = clamp(index | 0, 0, game.levels.length - 1);
+    game.level = game.levels[game.levelIndex];
     game.state = 'playing';
+    anim.puffTarget = 0;
     game.shot = null;
     game.effects.length = 0;
     game.shots = 0;
+    game.score = 0;
     game.lastShotT = -10;
     game.popTimer = 0;
     game.popDepth = 0;
+    syncGameLayout();
+    startChain(levelSequence(game.level), FRONT_FRAC);
     game.loaded = pickColor();
     syncBadge();
   }
 
   function restartLevel() {
     anim.puffTarget = 0;
-    initLevel();
+    loadLevel(game.levelIndex);
+  }
+
+  function goNextLevel() {
+    if (game.levelIndex + 1 < game.levels.length) {
+      loadLevel(game.levelIndex + 1);
+    } else {
+      game.totalScore = 0;
+      loadLevel(0);
+    }
   }
 
   function pickColor() {
@@ -1389,6 +1483,8 @@
   function popRun(from, to, depth) {
     var chain = game.chain;
     var removed = chain.splice(from, to - from + 1);
+    // Score: 10 per popped seed, 5 extra for each seed beyond three.
+    game.score += 10 * removed.length + 5 * Math.max(0, removed.length - 3);
     for (var i = 0; i < removed.length; i++) {
       var p = game.track.at(removed[i].s);
       // Higher chains pop in steps: each extra group of three waits a little.
@@ -1416,9 +1512,6 @@
       }
     } else if (k === 0) {
       sIns = chain[0].s - sp;
-      if (sIns < 0) {
-        sIns = 0;
-      }
     } else {
       sIns = chain[chain.length - 1].s + sp;
     }
@@ -1432,12 +1525,6 @@
     for (j = k - 1; j >= 0; j--) {
       if (chain[j].s > chain[j + 1].s - sp) {
         chain[j].s = chain[j + 1].s - sp;
-      }
-    }
-    if (chain[0].s < 0) {
-      var shift = -chain[0].s;
-      for (j = 0; j < chain.length; j++) {
-        chain[j].s += shift;
       }
     }
     var pt = game.track.at(sIns);
@@ -1560,9 +1647,6 @@
       }
     }
     for (i = 0; i < n; i++) {
-      if (chain[i].s < 0) {
-        chain[i].s = 0;
-      }
       if (chain[i].s > game.track.length) {
         chain[i].s = game.track.length;
       }
@@ -1588,8 +1672,18 @@
   }
 
   function finishGame(state) {
-    game.state = state;
     game.shot = null;
+    if (state === 'win') {
+      game.score += LEVEL_CLEAR_BONUS;
+      game.totalScore += game.score;
+      if (game.levelIndex >= game.levels.length - 1) {
+        game.state = 'complete';
+      } else {
+        game.state = 'win';
+      }
+      return;
+    }
+    game.state = state;
   }
 
   function updateGame(dt) {
@@ -1658,15 +1752,47 @@
 
   function drawHud() {
     var side = Math.min(view.width, view.height);
-    var fontSize = clamp(side * 0.05, 18, 34);
+    var titleSize = clamp(side * 0.05, 18, 34);
+    var scoreSize = clamp(side * 0.032, 14, 22);
+    var small = clamp(side * 0.027, 13, 19);
     var padding = Math.max(14, side * 0.04);
+    var lvl = game.level || FALLBACK_LEVEL;
+    var font = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+    var right = view.width - padding;
 
     ctx.save();
+    // Title and level info at the top left.
     ctx.fillStyle = COLORS.title;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.font = '700 ' + fontSize + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.font = '700 ' + titleSize + 'px ' + font;
     ctx.fillText('Hamcheeks', padding, padding);
+    ctx.font = '600 ' + small + 'px ' + font;
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.68)';
+    ctx.fillText('Уровень ' + (game.levelIndex + 1) + ' \u00b7 ' + (lvl.name || ''), padding, padding + titleSize + 4);
+
+    // Score at the top right.
+    ctx.textAlign = 'right';
+    ctx.font = '600 ' + scoreSize + 'px ' + font;
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.86)';
+    ctx.fillText('Очки: ' + game.score, right, padding + 2);
+
+    // Seeds left on the track: small seed icon and number.
+    var seeds = String(game.chain.length);
+    var seedY = padding + 2 + scoreSize + 6;
+    ctx.font = '600 ' + small + 'px ' + font;
+    var tw = ctx.measureText(seeds).width;
+    var iconR = small * 0.42;
+    var iconX = right - tw - iconR - 6;
+    ctx.beginPath();
+    ctx.arc(iconX, seedY + small * 0.52, iconR, 0, Math.PI * 2);
+    ctx.fillStyle = '#e8d2ae';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, iconR * 0.32);
+    ctx.strokeStyle = '#9a7a55';
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.86)';
+    ctx.fillText(seeds, right, seedY);
     ctx.restore();
   }
 
@@ -1877,23 +2003,47 @@
       return;
     }
     var side = Math.min(view.width, view.height);
-    var fontSize = clamp(side * 0.05, 16, 30);
-    var text = game.state === 'win' ? 'Победа! Клик или тап — заново' : 'Проигрыш! Клик или тап — заново';
-    ctx.save();
-    ctx.font = '700 ' + fontSize + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    var bigSize = clamp(side * 0.052, 18, 32);
+    var smallSize = clamp(side * 0.03, 13, 20);
+    var font = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+    var lines = [];
+    if (game.state === 'win') {
+      lines.push({ text: 'Победа!', font: '700 ' + bigSize + 'px ' + font, color: COLORS.title, gap: bigSize * 0.35 });
+      lines.push({ text: 'Очки: ' + game.score + ' (бонус +' + LEVEL_CLEAR_BONUS + ')', font: '600 ' + smallSize + 'px ' + font, color: 'rgba(244, 230, 208, 0.86)', gap: smallSize * 0.5 });
+      lines.push({ text: 'Дальше — клик или тап', font: '600 ' + smallSize + 'px ' + font, color: 'rgba(244, 230, 208, 0.68)', gap: 0 });
+    } else if (game.state === 'loss') {
+      lines.push({ text: 'Проигрыш', font: '700 ' + bigSize + 'px ' + font, color: COLORS.title, gap: bigSize * 0.35 });
+      lines.push({ text: 'Очки: ' + game.score, font: '600 ' + smallSize + 'px ' + font, color: 'rgba(244, 230, 208, 0.86)', gap: smallSize * 0.5 });
+      lines.push({ text: 'Заново — клик или тап', font: '600 ' + smallSize + 'px ' + font, color: 'rgba(244, 230, 208, 0.68)', gap: 0 });
+    } else {
+      lines.push({ text: 'Все уровни пройдены', font: '700 ' + bigSize + 'px ' + font, color: COLORS.title, gap: bigSize * 0.35 });
+      lines.push({ text: 'Очки: ' + game.totalScore, font: '600 ' + smallSize + 'px ' + font, color: 'rgba(244, 230, 208, 0.86)', gap: smallSize * 0.5 });
+      lines.push({ text: 'Заново с 1 уровня — клик или тап', font: '600 ' + smallSize + 'px ' + font, color: 'rgba(244, 230, 208, 0.68)', gap: 0 });
+    }
     var maxW = view.width * 0.9;
-    var m = ctx.measureText(text);
-    var padX = fontSize * 0.7;
-    var padY = fontSize * 0.45;
-    var bw = Math.min(maxW, m.width + padX * 2);
-    var bh = fontSize + padY * 2;
+    var padX = bigSize * 0.8;
+    var padY = bigSize * 0.6;
+    var totalH = padY * 2;
+    var contentW = 0;
+    var i;
+    for (i = 0; i < lines.length; i++) {
+      ctx.save();
+      ctx.font = lines[i].font;
+      var w = ctx.measureText(lines[i].text).width;
+      ctx.restore();
+      lines[i].w = w;
+      contentW = Math.max(contentW, w);
+      totalH += bigSize * 1.15 + lines[i].gap;
+    }
+    totalH -= lines[lines.length - 1].gap;
+    var bw = Math.min(maxW, contentW + padX * 2);
+    var bh = totalH;
     var bx = (view.width - bw) / 2;
     var cy = view.height * 0.42;
     var by = cy - bh / 2;
-    var rr = bh * 0.35;
-    ctx.fillStyle = 'rgba(16, 18, 26, 0.82)';
+    var rr = Math.min(bh * 0.3, 22);
+    ctx.save();
+    ctx.fillStyle = 'rgba(16, 18, 26, 0.84)';
     ctx.beginPath();
     ctx.moveTo(bx + rr, by);
     ctx.lineTo(bx + bw - rr, by);
@@ -1906,8 +2056,16 @@
     ctx.quadraticCurveTo(bx, by, bx + rr, by);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = COLORS.title;
-    ctx.fillText(text, view.width / 2, cy, maxW);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var y = by + padY;
+    for (i = 0; i < lines.length; i++) {
+      var lineH = bigSize * 1.15;
+      ctx.font = lines[i].font;
+      ctx.fillStyle = lines[i].color;
+      ctx.fillText(lines[i].text, view.width / 2, y + lineH / 2, bw - padX * 2);
+      y += lineH + lines[i].gap;
+    }
     ctx.restore();
   }
 
@@ -1966,6 +2124,14 @@
         var chain = game.chain;
         return {
           state: game.state,
+          levelId: game.level ? game.level.id : null,
+          levelNumber: game.levelIndex + 1,
+          levelName: game.level ? game.level.name : '',
+          levelIndex: game.levelIndex,
+          levelCount: game.levels.length,
+          score: game.score,
+          totalScore: game.totalScore,
+          seedsLeft: chain.length,
           chainLength: chain.length,
           colors: chain.map(function (b) { return b.color; }),
           s: chain.map(function (b) { return Math.round(b.s * 100) / 100; }),
@@ -2007,12 +2173,16 @@
         syncBadge();
       },
       setChain: function (colors, frontFrac) {
-        startChain(colors, frontFrac == null ? 0.6 : frontFrac);
+        startChain(colors, frontFrac == null ? FRONT_FRAC : frontFrac);
         game.state = 'playing';
         game.shot = null;
         game.effects.length = 0;
         game.popTimer = 0;
         game.popDepth = 0;
+      },
+      setLevel: function (number) {
+        loadLevel(clamp((number | 0) - 1, 0, game.levels.length - 1));
+        return game.level ? game.level.id : 0;
       },
       restart: function () {
         restartLevel();
@@ -2021,8 +2191,9 @@
   }
 
   function start() {
+    collectLevels();
     resizeCanvas();
-    initLevel();
+    loadLevel(0);
     exposeDebug();
     bindEvents();
     updateRig();
