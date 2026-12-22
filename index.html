@@ -78,7 +78,12 @@
   #rig[data-skin="brown"] .pat-brown,
   #rig[data-skin="lavender"] .pat-lavender,
   #rig[data-skin="orange"] .pat-orange { display: inline; }
-  .start-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; box-sizing: border-box; background: rgba(10, 12, 18, 0.72); }
+     .start-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; box-sizing: border-box; background: rgba(10, 12, 18, 0.72); }
+   .pause-overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 30; padding: 16px; box-sizing: border-box; background: rgba(10, 12, 18, 0.78); }
+   .pause-card { background: #1b1f2c; border: 1px solid rgba(244, 230, 208, 0.22); border-radius: 16px; padding: 22px 18px; max-width: 360px; width: 100%; text-align: center; color: #f4e6d0; box-sizing: border-box; }
+   .pause-title { font-size: 24px; font-weight: 700; margin: 0 0 16px; }
+   .pause-btn { display: block; width: 100%; margin: 8px 0; padding: 12px 16px; font-size: 16px; font-weight: 600; border-radius: 10px; border: 1px solid rgba(244, 230, 208, 0.6); background: rgba(244, 230, 208, 0.12); color: #f4e6d0; cursor: pointer; }
+   .pause-btn:hover { background: rgba(244, 230, 208, 0.2); }
   .start-card { background: #1b1f2c; border: 1px solid rgba(244, 230, 208, 0.16); border-radius: 16px; padding: 22px 18px; max-width: 360px; width: 100%; text-align: center; color: #f4e6d0; box-sizing: border-box; max-height: 92vh; overflow: hidden; }
   .start-card h1 { margin: 0 0 6px; font-size: 34px; font-weight: 700; }
   .start-best { margin: 0 0 14px; font-size: 14px; opacity: 0.86; }
@@ -100,6 +105,13 @@
     <button id="startPlay" class="start-play">Играть</button>
     <div class="skin-row" id="skinRow"></div>
     <a id="startReset" class="start-reset">Сбросить прогресс</a>
+  </div>
+</div>
+<div id="pauseOverlay" class="pause-overlay" style="display:none">
+  <div class="pause-card">
+    <p class="pause-title">Пауза</p>
+    <button id="pauseContinue" class="pause-btn" type="button">Продолжить</button>
+    <button id="pauseRestart" class="pause-btn" type="button">Начать уровень заново</button>
   </div>
 </div>
 <svg id="rig" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-skin="golden" aria-hidden="true">
@@ -601,17 +613,19 @@
    <circle id="traceSeedShine" cx="124" cy="297" r="8" fill="#fff6e2" opacity="0.8"/>
    <text id="traceItemMark" x="132" y="314" text-anchor="middle" font-size="28" font-weight="700" fill="#fff6e2" opacity="0">●</text>
   </g>
+  <ellipse id="traceEyePatchL" cx="100" cy="72" rx="20" ry="16" fill="#FCE8C8"/>
+  <ellipse id="traceEyePatchR" cx="180" cy="72" rx="20" ry="16" fill="#FCE8C8"/>
   <g id="traceEyeL">
-   <ellipse cx="91" cy="80" rx="8" ry="6" fill="#3a2319"/>
-   <g id="tracePupilL" transform="translate(91 80)"><circle cx="0" cy="0" r="3" fill="#120a07"/></g>
-   <ellipse cx="88.5" cy="77.5" rx="2.2" ry="1.6" fill="#ffffff" opacity="0.9"/>
-   <ellipse id="traceLidL" cx="91" cy="80" rx="9" ry="7" fill="#f0a061" opacity="0"/>
+   <ellipse cx="100" cy="72" rx="13" ry="11" fill="#3a2319"/>
+   <g id="tracePupilL" transform="translate(100 72)"><circle cx="0" cy="0" r="5" fill="#120a07"/></g>
+   <ellipse cx="95.5" cy="67.5" rx="4" ry="3.2" fill="#ffffff" opacity="0.95"/>
+   <ellipse id="traceLidL" cx="100" cy="72" rx="14" ry="12" fill="#f0a061" opacity="0"/>
   </g>
   <g id="traceEyeR">
-   <ellipse cx="171" cy="80" rx="8" ry="6" fill="#3a2319"/>
-   <g id="tracePupilR" transform="translate(171 80)"><circle cx="0" cy="0" r="3" fill="#120a07"/></g>
-   <ellipse cx="168.5" cy="77.5" rx="2.2" ry="1.6" fill="#ffffff" opacity="0.9"/>
-   <ellipse id="traceLidR" cx="171" cy="80" rx="9" ry="7" fill="#f0a061" opacity="0"/>
+   <ellipse cx="180" cy="72" rx="13" ry="11" fill="#3a2319"/>
+   <g id="tracePupilR" transform="translate(180 72)"><circle cx="0" cy="0" r="5" fill="#120a07"/></g>
+   <ellipse cx="175.5" cy="67.5" rx="4" ry="3.2" fill="#ffffff" opacity="0.95"/>
+   <ellipse id="traceLidR" cx="180" cy="72" rx="14" ry="12" fill="#f0a061" opacity="0"/>
   </g>
  </g>
 </g>
@@ -879,10 +893,10 @@ Hamcheeks.registerPack = function (levels) {
     if (el && el.id === 'traceFillOrange') {
       return 'cheekMain';
     }
-    if (el && (el.id === 'traceBadgeRim' || el.id === 'traceSeed' || el.id === 'traceSeedShine' || el.id === 'traceItemMark')) {
+    if (el && (el.id === 'traceBadgeRim' || el.id === 'traceSeed' || el.id === 'traceSeedShine' || el.id === 'traceItemMark' || el.id === 'traceLidL' || el.id === 'traceLidR')) {
       return 'keep';
     }
-    if (el && el.closest && el.closest('#traceBadge, #traceEarL, #traceEarR, #traceTail, #traceEyeL, #traceEyeR')) {
+    if (el && el.closest && el.closest('#traceBadge, #traceEarL, #traceEarR, #traceTail')) {
       return 'keep';
     }
     var inCheek = el && el.closest && (el.closest('#traceCheekL') || el.closest('#traceCheekR'));
@@ -940,6 +954,14 @@ Hamcheeks.registerPack = function (levels) {
       } else if (item.role === 'paw') {
         item.el.setAttribute('fill', skin.paw);
       }
+    }
+    var traceEyePatchL = document.getElementById('traceEyePatchL');
+    var traceEyePatchR = document.getElementById('traceEyePatchR');
+    if (traceEyePatchL) {
+      traceEyePatchL.setAttribute('fill', skin.bodyLight);
+    }
+    if (traceEyePatchR) {
+      traceEyePatchR.setAttribute('fill', skin.bodyLight);
     }
     if (traceFillOrange) {
       traceFillOrange.setAttribute('fill', skin.cheekMain);
@@ -1127,7 +1149,7 @@ Hamcheeks.registerPack = function (levels) {
 
   function placeHamster() {
     var side = Math.min(view.width, view.height);
-    hamster.radius = Math.max(30, side * 0.16);
+    hamster.radius = Math.max(30, side * 0.21);
     hamster.traceScale = (hamster.radius / ART_UNIT) * TRACE_SCALE;
     hamster.x = view.width / 2;
     hamster.y = view.height / 2;
@@ -1190,6 +1212,29 @@ Hamcheeks.registerPack = function (levels) {
     game.paused = true;
     game.state = 'paused';
     anim.puffTarget = 0;
+    showPauseOverlay();
+  }
+
+  function showPauseOverlay() {
+    var el = document.getElementById('pauseOverlay');
+    if (el) {
+      el.style.display = 'flex';
+    }
+    if (traceRig) {
+      traceRig.style.opacity = '0';
+      traceRig.style.visibility = 'hidden';
+    }
+  }
+
+  function hidePauseOverlay() {
+    var el = document.getElementById('pauseOverlay');
+    if (el) {
+      el.style.display = 'none';
+    }
+    if (traceRig) {
+      traceRig.style.opacity = '';
+      traceRig.style.visibility = '';
+    }
   }
 
   function resumeGame() {
@@ -1198,6 +1243,7 @@ Hamcheeks.registerPack = function (levels) {
     }
     game.paused = false;
     game.state = 'playing';
+    hidePauseOverlay();
   }
 
   function swapLoadedProjectile() {
@@ -1239,22 +1285,7 @@ Hamcheeks.registerPack = function (levels) {
     };
   }
 
-  function pauseGame() {
-    if (game.state !== 'playing') {
-      return;
-    }
-    game.paused = true;
-    game.state = 'paused';
-    anim.puffTarget = 0;
-  }
 
-  function resumeGame() {
-    if (game.state !== 'paused') {
-      return;
-    }
-    game.paused = false;
-    game.state = 'playing';
-  }
 
   function swapLoadedProjectile() {
     if (game.loadedItem) {
@@ -1281,17 +1312,6 @@ Hamcheeks.registerPack = function (levels) {
       return;
     }
     if (game.state === 'paused') {
-      var ol = getPauseOverlayLayout();
-      var c = ol.continueBtn;
-      var r = ol.restartBtn;
-      if (pointer.x >= c.x && pointer.x <= c.x + c.w && pointer.y >= c.y && pointer.y <= c.y + c.h) {
-        resumeGame();
-        return;
-      }
-      if (pointer.x >= r.x && pointer.x <= r.x + r.w && pointer.y >= r.y && pointer.y <= r.y + r.h) {
-        restartLevel();
-        return;
-      }
       return;
     }
     // Pause button hit test (top-left).
@@ -1526,10 +1546,10 @@ Hamcheeks.registerPack = function (levels) {
     var pupilX = anim.gazeX * 2;
     var pupilY = anim.gazeY * 2;
     if (tracePupilL) {
-      tracePupilL.setAttribute('transform', 'translate(' + f2(91 + pupilX) + ' ' + f2(80 + pupilY) + ')');
+      tracePupilL.setAttribute('transform', 'translate(' + f2(100 + pupilX) + ' ' + f2(72 + pupilY) + ')');
     }
     if (tracePupilR) {
-      tracePupilR.setAttribute('transform', 'translate(' + f2(171 + pupilX) + ' ' + f2(80 + pupilY) + ')');
+      tracePupilR.setAttribute('transform', 'translate(' + f2(180 + pupilX) + ' ' + f2(72 + pupilY) + ')');
     }
     var lidOpacity = anim.blink > 0.02 ? '1' : '0';
     if (traceLidL) {
@@ -1538,8 +1558,8 @@ Hamcheeks.registerPack = function (levels) {
     if (traceLidR) {
       traceLidR.setAttribute('opacity', lidOpacity);
     }
-    var TRACE_EYE_L = { x: 91, y: 80 };
-    var TRACE_EYE_R = { x: 171, y: 80 };
+    var TRACE_EYE_L = { x: 100, y: 72 };
+    var TRACE_EYE_R = { x: 180, y: 72 };
     setRegionRotate(traceEyeL, TRACE_EYE_L, headDeg * 0.35);
     setRegionRotate(traceEyeR, TRACE_EYE_R, headDeg * 0.35);
 
@@ -1814,6 +1834,7 @@ Hamcheeks.registerPack = function (levels) {
 
   function restartLevel() {
     anim.puffTarget = 0;
+    hidePauseOverlay();
     loadLevel(game.levelIndex);
   }
 
@@ -2504,45 +2525,7 @@ Hamcheeks.registerPack = function (levels) {
     ctx.restore();
   }
 
-  function drawPauseOverlay() {
-    if (game.state !== 'paused') {
-      return;
-    }
-    ctx.save();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-    ctx.fillRect(0, 0, view.width, view.height);
-    var ol = getPauseOverlayLayout();
-    var p = ol.panel;
-    ctx.fillStyle = 'rgba(30, 32, 46, 0.92)';
-    ctx.fillRect(p.x, p.y, p.w, p.h);
-    ctx.strokeStyle = 'rgba(244, 230, 208, 0.55)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(p.x, p.y, p.w, p.h);
-    ctx.fillStyle = 'rgba(244, 230, 208, 0.95)';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    var font = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-    ctx.font = '700 24px ' + font;
-    ctx.fillText('Пауза', p.x + p.w / 2, p.y + 32);
-    // Continue button.
-    var c = ol.continueBtn;
-    ctx.fillStyle = 'rgba(244, 230, 208, 0.12)';
-    ctx.fillRect(c.x, c.y, c.w, c.h);
-    ctx.strokeStyle = 'rgba(244, 230, 208, 0.6)';
-    ctx.strokeRect(c.x, c.y, c.w, c.h);
-    ctx.fillStyle = 'rgba(244, 230, 208, 0.95)';
-    ctx.font = '600 16px ' + font;
-    ctx.fillText('Продолжить', c.x + c.w / 2, c.y + c.h / 2);
-    // Restart button.
-    var r = ol.restartBtn;
-    ctx.fillStyle = 'rgba(244, 230, 208, 0.12)';
-    ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.strokeStyle = 'rgba(244, 230, 208, 0.6)';
-    ctx.strokeRect(r.x, r.y, r.w, r.h);
-    ctx.fillStyle = 'rgba(244, 230, 208, 0.95)';
-    ctx.fillText('Начать уровень заново', r.x + r.w / 2, r.y + r.h / 2);
-    ctx.restore();
-  }
+  // Pause overlay is rendered as HTML (#pauseOverlay).
 
   function drawAimLine() {
     if (game.state !== 'playing') {
@@ -2929,7 +2912,6 @@ Hamcheeks.registerPack = function (levels) {
     drawAimLine();
     drawPointerMarker();
     drawStateOverlay();
-    drawPauseOverlay();
     ctx.restore();
   }
 
@@ -2975,6 +2957,21 @@ Hamcheeks.registerPack = function (levels) {
       playBtn.addEventListener('click', function () {
         unlockAudio();
         startPlay();
+      });
+    }
+    var pauseContinue = document.getElementById('pauseContinue');
+    if (pauseContinue) {
+      pauseContinue.addEventListener('click', function () {
+        unlockAudio();
+        resumeGame();
+      });
+    }
+    var pauseRestart = document.getElementById('pauseRestart');
+    if (pauseRestart) {
+      pauseRestart.addEventListener('click', function () {
+        unlockAudio();
+        restartLevel();
+        hidePauseOverlay();
       });
     }
     var resetLink = document.getElementById('startReset');
