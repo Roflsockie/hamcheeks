@@ -596,15 +596,22 @@
  </g>
 </g>
   <g id="traceBadge">
-   <circle id="traceBadgeRim" cx="132" cy="305" r="34" fill="#EEDCBE" stroke="#B8936A" stroke-width="3.5"/>
-   <circle id="traceSeed" cx="132" cy="305" r="20" fill="#c46a2b" stroke="#87431a" stroke-width="4"/>
-   <circle id="traceSeedShine" cx="126" cy="299" r="5.5" fill="#fff6e2" opacity="0.8"/>
-   <text id="traceItemMark" x="132" y="312" text-anchor="middle" font-size="20" font-weight="700" fill="#fff6e2" opacity="0">●</text>
+   <circle id="traceBadgeRim" cx="132" cy="305" r="48" fill="#EEDCBE" stroke="#B8936A" stroke-width="5"/>
+   <circle id="traceSeed" cx="132" cy="305" r="30" fill="#c46a2b" stroke="#87431a" stroke-width="6"/>
+   <circle id="traceSeedShine" cx="124" cy="297" r="8" fill="#fff6e2" opacity="0.8"/>
+   <text id="traceItemMark" x="132" y="314" text-anchor="middle" font-size="28" font-weight="700" fill="#fff6e2" opacity="0">●</text>
   </g>
-  <g id="traceBlink" opacity="0">
-   <ellipse cx="91" cy="80" rx="12" ry="9" fill="#f0a061"/>
-   <ellipse cx="171" cy="80" rx="12" ry="9" fill="#f0a061"/>
-   <path d="M 81 80 q 10 6 20 0 M 161 80 q 10 6 20 0" fill="none" stroke="#5a3320" stroke-width="2.2" stroke-linecap="round"/>
+  <g id="traceEyeL">
+   <ellipse cx="91" cy="80" rx="8" ry="6" fill="#3a2319"/>
+   <g id="tracePupilL" transform="translate(91 80)"><circle cx="0" cy="0" r="3" fill="#120a07"/></g>
+   <ellipse cx="88.5" cy="77.5" rx="2.2" ry="1.6" fill="#ffffff" opacity="0.9"/>
+   <ellipse id="traceLidL" cx="91" cy="80" rx="9" ry="7" fill="#f0a061" opacity="0"/>
+  </g>
+  <g id="traceEyeR">
+   <ellipse cx="171" cy="80" rx="8" ry="6" fill="#3a2319"/>
+   <g id="tracePupilR" transform="translate(171 80)"><circle cx="0" cy="0" r="3" fill="#120a07"/></g>
+   <ellipse cx="168.5" cy="77.5" rx="2.2" ry="1.6" fill="#ffffff" opacity="0.9"/>
+   <ellipse id="traceLidR" cx="171" cy="80" rx="9" ry="7" fill="#f0a061" opacity="0"/>
   </g>
  </g>
 </g>
@@ -875,7 +882,7 @@ Hamcheeks.registerPack = function (levels) {
     if (el && (el.id === 'traceBadgeRim' || el.id === 'traceSeed' || el.id === 'traceSeedShine' || el.id === 'traceItemMark')) {
       return 'keep';
     }
-    if (el && el.closest && el.closest('#traceBadge, #traceBlink, #traceEarL, #traceEarR, #traceTail')) {
+    if (el && el.closest && el.closest('#traceBadge, #traceEarL, #traceEarR, #traceTail, #traceEyeL, #traceEyeR')) {
       return 'keep';
     }
     var inCheek = el && el.closest && (el.closest('#traceCheekL') || el.closest('#traceCheekR'));
@@ -996,7 +1003,13 @@ Hamcheeks.registerPack = function (levels) {
     front: document.getElementById('frontPaws')
   };
   var traceRig = document.getElementById('traceRig');
-  var traceBlink = document.getElementById('traceBlink');
+  var traceBlink = null;
+  var traceEyeL = document.getElementById('traceEyeL');
+  var traceEyeR = document.getElementById('traceEyeR');
+  var tracePupilL = document.getElementById('tracePupilL');
+  var tracePupilR = document.getElementById('tracePupilR');
+  var traceLidL = document.getElementById('traceLidL');
+  var traceLidR = document.getElementById('traceLidR');
   var traceBadge = {
     seed: document.getElementById('traceSeed'),
     shine: document.getElementById('traceSeedShine'),
@@ -1137,6 +1150,7 @@ Hamcheeks.registerPack = function (levels) {
     anim.tailFlickVel += 8;
     anim.hindBraceVel += 5;
     anim.earTwitchT = 0;
+    anim.blinkT = 0;
   }
 
   function getPauseButtonPos() {
@@ -1430,7 +1444,9 @@ Hamcheeks.registerPack = function (levels) {
     if (traceRig) {
       traceRig.setAttribute('transform',
         'translate(' + f2(hamster.x) + ' ' + f2(hamster.y) + ') rotate(' + f2(aim.angle * deg + 90) + ') scale(' + traceScale.toFixed(4) + ')');
-      traceBlink.setAttribute('opacity', anim.blink > 0.45 ? '1' : '0');
+      if (traceRig.style) {
+        traceRig.style.opacity = game.state === 'paused' ? '0.35' : '';
+      }
     }
 
     // Traced cheeks puff on their own (1.0 to 1.20), ears twitch, tail sways.
@@ -1441,13 +1457,35 @@ Hamcheeks.registerPack = function (levels) {
     var earTwitch = 0;
     if (anim.earTwitchT >= 0) {
       var earT = anim.earTwitchT;
-      earTwitch = Math.sin(earT * 48) * (1 - earT / 0.36) * 9;
+      earTwitch = Math.sin(earT * 48) * (1 - earT / 0.36) * 18;
     }
-    setRegionRotate(traceEarL, TRACE_EAR_L, Math.sin(t * 1.5) * 4 + earTwitch);
-    setRegionRotate(traceEarR, TRACE_EAR_R, -Math.sin(t * 1.5 + 0.7) * 4 - earTwitch);
+    var earDroop = game.state === 'loss' ? 14 : 0;
+    setRegionRotate(traceEarL, TRACE_EAR_L, Math.sin(t * 1.2) * 7 + earTwitch + earDroop);
+    setRegionRotate(traceEarR, TRACE_EAR_R, -Math.sin(t * 1.2 + 0.7) * 7 - earTwitch + earDroop);
 
-    var traceTailDeg = Math.sin(t * 2.2) * 5 + move * Math.sin(t * 9) * 4 + Math.sin(t * 30) * anim.tailFlick * 26;
+    var traceTailDeg = Math.sin(t * 2.0) * 16 + move * Math.sin(t * 9) * 6 + Math.abs(anim.turnSpeed) * 8 + Math.sin(t * 30) * anim.tailFlick * 30;
     setRegionRotate(traceTail, TRACE_TAIL, traceTailDeg);
+
+    // Eyes: pupils follow the aim, lids blink, eye groups turn with the head.
+    var pupilX = anim.gazeX * 2;
+    var pupilY = anim.gazeY * 2;
+    if (tracePupilL) {
+      tracePupilL.setAttribute('transform', 'translate(' + f2(91 + pupilX) + ' ' + f2(80 + pupilY) + ')');
+    }
+    if (tracePupilR) {
+      tracePupilR.setAttribute('transform', 'translate(' + f2(171 + pupilX) + ' ' + f2(80 + pupilY) + ')');
+    }
+    var lidOpacity = anim.blink > 0.02 ? '1' : '0';
+    if (traceLidL) {
+      traceLidL.setAttribute('opacity', lidOpacity);
+    }
+    if (traceLidR) {
+      traceLidR.setAttribute('opacity', lidOpacity);
+    }
+    var TRACE_EYE_L = { x: 91, y: 80 };
+    var TRACE_EYE_R = { x: 171, y: 80 };
+    setRegionRotate(traceEyeL, TRACE_EYE_L, headDeg * 0.35);
+    setRegionRotate(traceEyeR, TRACE_EYE_R, headDeg * 0.35);
 
     // Shadow in screen space, slightly below, shrinks while puffed.
     var shadowScale = hamster.traceScale * (1 - 0.14 * puff) * (1 + 0.01 * breathAmt);
@@ -2513,6 +2551,9 @@ Hamcheeks.registerPack = function (levels) {
   }
 
   function drawPointerMarker() {
+    if (game.state !== 'playing') {
+      return;
+    }
     var s = hamster.traceScale;
     var r = Math.max(3, s * 30);
 
@@ -2740,7 +2781,7 @@ Hamcheeks.registerPack = function (levels) {
 
 
   function drawStateOverlay() {
-    if (game.state === 'playing') {
+    if (game.state === 'playing' || game.state === 'paused') {
       return;
     }
     var side = Math.min(view.width, view.height);
