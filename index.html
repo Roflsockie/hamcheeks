@@ -1209,6 +1209,62 @@ Hamcheeks.registerPack = function (levels) {
     syncBadge();
   }
 
+  function getPauseButtonPos() {
+    var side = Math.min(view.width, view.height);
+    var titleSize = clamp(side * 0.05, 18, 34);
+    var small = clamp(side * 0.027, 13, 19);
+    var padding = Math.max(14, side * 0.04);
+    var btnR = Math.max(10, small * 0.75);
+    var x = padding + btnR;
+    var y = padding + titleSize + 4 + small + 8 + btnR;
+    return { x: x, y: y, r: btnR };
+  }
+
+  function getPauseOverlayLayout() {
+    var w = view.width;
+    var h = view.height;
+    var panelW = Math.min(w * 0.72, 360);
+    var panelH = 170;
+    var px = (w - panelW) / 2;
+    var py = (h - panelH) / 2;
+    var btnW = panelW - 40;
+    var btnH = 40;
+    var bx = px + 20;
+    var b1y = py + 70;
+    var b2y = py + 120;
+    return {
+      panel: { x: px, y: py, w: panelW, h: panelH },
+      continueBtn: { x: bx, y: b1y, w: btnW, h: btnH },
+      restartBtn: { x: bx, y: b2y, w: btnW, h: btnH }
+    };
+  }
+
+  function pauseGame() {
+    if (game.state !== 'playing') {
+      return;
+    }
+    game.paused = true;
+    game.state = 'paused';
+    anim.puffTarget = 0;
+  }
+
+  function resumeGame() {
+    if (game.state !== 'paused') {
+      return;
+    }
+    game.paused = false;
+    game.state = 'playing';
+  }
+
+  function swapLoadedProjectile() {
+    if (game.loadedItem) {
+      game.loadedItem = null;
+      game.itemColor = null;
+    }
+    game.loaded = (game.loaded + 1) % PROJECTILES.length;
+    syncBadge();
+  }
+
   function handlePointerDown(event) {
     updatePointerFromEvent(event);
     unlockAudio();
