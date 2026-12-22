@@ -78,10 +78,30 @@
   #rig[data-skin="brown"] .pat-brown,
   #rig[data-skin="lavender"] .pat-lavender,
   #rig[data-skin="orange"] .pat-orange { display: inline; }
+  .start-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; box-sizing: border-box; background: rgba(10, 12, 18, 0.72); }
+  .start-card { background: #1b1f2c; border: 1px solid rgba(244, 230, 208, 0.16); border-radius: 16px; padding: 22px 18px; max-width: 360px; width: 100%; text-align: center; color: #f4e6d0; box-sizing: border-box; max-height: 92vh; overflow: hidden; }
+  .start-card h1 { margin: 0 0 6px; font-size: 34px; font-weight: 700; }
+  .start-best { margin: 0 0 14px; font-size: 14px; opacity: 0.86; }
+  .start-play { background: #f4e6d0; color: #1b1f2c; border: none; border-radius: 10px; padding: 10px 24px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .skin-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 16px 0; }
+  .skin-btn { background: rgba(244, 230, 208, 0.08); border: 1px solid rgba(244, 230, 208, 0.18); color: #f4e6d0; border-radius: 10px; padding: 8px 10px; font-size: 12px; cursor: pointer; min-width: 78px; box-sizing: border-box; }
+  .skin-btn.selected { background: rgba(244, 230, 208, 0.22); border-color: rgba(244, 230, 208, 0.5); }
+  .skin-btn.locked { opacity: 0.42; cursor: not-allowed; }
+  .skin-lock { display: block; margin-top: 4px; font-size: 10px; opacity: 0.72; }
+  .start-reset { display: inline-block; margin-top: 10px; font-size: 12px; color: rgba(244, 230, 208, 0.68); text-decoration: underline; cursor: pointer; }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="startScreen" class="start-screen" style="display:none">
+  <div class="start-card">
+    <h1>Hamcheeks</h1>
+    <p class="start-best">Лучший счёт: <span id="startBest">0</span></p>
+    <button id="startPlay" class="start-play">Играть</button>
+    <div class="skin-row" id="skinRow"></div>
+    <a id="startReset" class="start-reset">Сбросить прогресс</a>
+  </div>
+</div>
 <svg id="rig" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-skin="golden" aria-hidden="true">
   <defs>
     <radialGradient id="gBody" cx="50%" cy="35%" r="75%">
@@ -713,32 +733,80 @@ Hamcheeks.registerPack = function (levels) {
   var SKIN_ORDER = ['golden', 'gray', 'brown', 'lavender', 'orange'];
   var SKINS = {
     golden: {
+      label: 'Золотистый',
+      base: '#F9AA68', baseLight: '#F9D4A8', baseDark: '#E7955D',
+      cheek: '#E7955D', cheekShade: '#D97F3C', paw: '#E29683',
       fur: '#f2b45c', furDark: '#d98a3e', furLight: '#ffe0b0', cream: '#fdf3dc', mark: '#e89a4a',
-      cheek: '#f5a25e', cheekLight: '#ffd3a6', cheekShade: '#d97f3c', ear: '#f7b7a8', earLight: '#fcd9cf',
-      nose: '#e08a76', line: '#8a4f2d', eye: '#3a2319', pupil: '#120a07', paw: '#f2a996', pawShade: '#d98374', whisker: '#b98a5c'
+      cheekLight: '#ffd3a6', ear: '#f7b7a8', earLight: '#fcd9cf',
+      nose: '#e08a76', line: '#8a4f2d', eye: '#3a2319', pupil: '#120a07', pawShade: '#d98374', whisker: '#b98a5c'
     },
     gray: {
+      label: 'Серый',
+      base: '#C9CDD2', baseLight: '#E6E8EB', baseDark: '#A7ADB5',
+      cheek: '#BFC5CC', cheekShade: '#989DA4', paw: '#E7B6AD',
       fur: '#c9cdd2', furDark: '#9aa0a8', furLight: '#eef0f2', cream: '#f4f4f1', mark: '#a3a8b0',
-      cheek: '#c2c5ca', cheekLight: '#e8eaec', cheekShade: '#989da4', ear: '#e7b6ad', earLight: '#f7dcd6',
-      nose: '#d99890', line: '#6f737a', eye: '#2f3138', pupil: '#101114', paw: '#e7b6ad', pawShade: '#bd8a83', whisker: '#93897f'
+      cheekLight: '#e8eaec', ear: '#e7b6ad', earLight: '#f7dcd6',
+      nose: '#d99890', line: '#6f737a', eye: '#2f3138', pupil: '#101114', pawShade: '#bd8a83', whisker: '#93897f'
     },
     brown: {
+      label: 'Коричневый',
+      base: '#B9794A', baseLight: '#D9A878', baseDark: '#8E5A36',
+      cheek: '#C98A5A', cheekShade: '#9A6842', paw: '#E2A99B',
       fur: '#b9794a', furDark: '#7a4a2e', furLight: '#e8c79f', cream: '#f8ecd9', mark: '#5f3a26',
-      cheek: '#c99568', cheekLight: '#eec8a3', cheekShade: '#9a6842', ear: '#e2a99b', earLight: '#f6d5cd',
-      nose: '#cf8a78', line: '#4c2e1e', eye: '#2f1f16', pupil: '#100906', paw: '#e2a99b', pawShade: '#b57c6d', whisker: '#96755a'
+      cheekLight: '#eec8a3', ear: '#e2a99b', earLight: '#f6d5cd',
+      nose: '#cf8a78', line: '#4c2e1e', eye: '#2f1f16', pupil: '#100906', pawShade: '#b57c6d', whisker: '#96755a'
     },
     lavender: {
+      label: 'Лавандовый',
+      base: '#CFC3EF', baseLight: '#E7DEFA', baseDark: '#B3A3DF',
+      cheek: '#D8B3C8', cheekShade: '#B88FA8', paw: '#F0B7B5',
       fur: '#cfc3ef', furDark: '#a798d6', furLight: '#eae3fb', cream: '#f8f3fa', mark: '#b7a7e6',
-      cheek: '#f0b7b5', cheekLight: '#fbdcd9', cheekShade: '#d18f92', ear: '#f4b8b3', earLight: '#fde2de',
-      nose: '#e59a9a', line: '#6b5a8f', eye: '#33294a', pupil: '#120e1c', paw: '#f0b7b5', pawShade: '#c58c97', whisker: '#8d7fb0'
+      cheekLight: '#fbdcd9', ear: '#f4b8b3', earLight: '#fde2de',
+      nose: '#e59a9a', line: '#6b5a8f', eye: '#33294a', pupil: '#120e1c', pawShade: '#c58c97', whisker: '#8d7fb0'
     },
     orange: {
+      label: 'Рыжий',
+      base: '#E88A3A', baseLight: '#F5B46A', baseDark: '#CC6E28',
+      cheek: '#E07A35', cheekShade: '#B85F24', paw: '#EAB3A0',
       fur: '#e8a55a', furDark: '#c9823b', furLight: '#f9d59d', cream: '#fbeed6', mark: '#cf8a40',
-      cheek: '#d99a62', cheekLight: '#f3c690', cheekShade: '#b17746', ear: '#eab3a0', earLight: '#f9d9cc',
-      nose: '#d98870', line: '#7d4a2a', eye: '#3a2418', pupil: '#120a06', paw: '#eab3a0', pawShade: '#c08a76', whisker: '#a87a50'
+      cheekLight: '#f3c690', ear: '#eab3a0', earLight: '#f9d9cc',
+      nose: '#d98870', line: '#7d4a2a', eye: '#3a2418', pupil: '#120a06', pawShade: '#c08a76', whisker: '#a87a50'
     }
   };
   var currentSkin = 'golden';
+  var PROGRESS_KEY = 'hamcheeks.progress';
+  var progress = { completedLevel: 0, bestScore: 0, skin: 'golden' };
+  function loadProgress() {
+    try {
+      var raw = localStorage.getItem(PROGRESS_KEY);
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (p && typeof p === 'object') {
+          progress.completedLevel = Math.max(0, (p.completedLevel | 0));
+          progress.bestScore = Math.max(0, (p.bestScore | 0));
+          if (p.skin && SKINS[p.skin]) {
+            progress.skin = p.skin;
+          }
+        }
+      }
+    } catch (e) {
+      progress = { completedLevel: 0, bestScore: 0, skin: 'golden' };
+    }
+    currentSkin = progress.skin || 'golden';
+    setSkin(currentSkin);
+  }
+  function saveProgress() {
+    try {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+    } catch (e) {
+    }
+  }
+  function skinUnlocked(index) {
+    if (index <= 0) {
+      return true;
+    }
+    return (progress.completedLevel | 0) >= (index * 10);
+  }
 
   function setSkin(name) {
     var skin = SKINS[name];
@@ -747,11 +815,102 @@ Hamcheeks.registerPack = function (levels) {
     }
     var keys = Object.keys(skin);
     for (var i = 0; i < keys.length; i++) {
-      svg.style.setProperty('--' + keys[i], skin[keys[i]]);
+      if (typeof skin[keys[i]] === 'string' && skin[keys[i]].charAt(0) === '#') {
+        svg.style.setProperty('--' + keys[i], skin[keys[i]]);
+      }
     }
     svg.setAttribute('data-skin', name);
     currentSkin = name;
+    applyTraceSkin(name);
+    if (typeof progress !== 'undefined' && progress && progress.skin !== name) {
+      progress.skin = name;
+      if (typeof saveProgress === 'function') {
+        saveProgress();
+      }
+    }
     return true;
+  }
+
+  function hexToHsl(hex) {
+    var h = String(hex).replace('#', '');
+    if (h.length === 3) {
+      h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    }
+    var r = parseInt(h.slice(0, 2), 16) / 255;
+    var g = parseInt(h.slice(2, 4), 16) / 255;
+    var b = parseInt(h.slice(4, 6), 16) / 255;
+    var max = Math.max(r, g, b);
+    var min = Math.min(r, g, b);
+    var l = (max + min) / 2;
+    var sat = 0;
+    var hue = 0;
+    if (max !== min) {
+      var d = max - min;
+      sat = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) {
+        hue = (g - b) / d + (g < b ? 6 : 0);
+      } else if (max === g) {
+        hue = (b - r) / d + 2;
+      } else {
+        hue = (r - g) / d + 4;
+      }
+      hue *= 60;
+    }
+    return { h: hue, s: sat, l: l };
+  }
+
+  // Walk the traced paths once and record each fill's role, so skin changes
+  // only touch the mapped fills and keep the cheeks, ears and tail groups.
+  var traceFillRoles = null;
+  function traceFillRole(el, fill) {
+    if (el && el.id === 'traceFillOrange') {
+      return 'cheek';
+    }
+    var c = hexToHsl(fill);
+    if (c.l < 0.24) {
+      return 'keep';
+    }
+    if (c.h >= 20 && c.h <= 42 && c.s >= 0.18 && c.l > 0.60) {
+      return 'cream';
+    }
+    if (c.h >= 0 && c.h <= 26 && c.s >= 0.55 && c.l >= 0.40 && c.l <= 0.78) {
+      return 'paw';
+    }
+    return 'keep';
+  }
+
+  function applyTraceSkin(name) {
+    var skin = SKINS[name];
+    if (!skin || !traceRig) {
+      return;
+    }
+    if (!traceFillRoles) {
+      traceFillRoles = [];
+      var nodes = traceRig.querySelectorAll('[fill]');
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        var fill = el.getAttribute('fill');
+        if (!fill || fill.indexOf('var(') === 0) {
+          continue;
+        }
+        traceFillRoles.push({ el: el, fill: fill, role: traceFillRole(el, fill) });
+      }
+    }
+    for (var i = 0; i < traceFillRoles.length; i++) {
+      var item = traceFillRoles[i];
+      if (item.role === 'keep') {
+        item.el.setAttribute('fill', item.fill);
+      } else if (item.role === 'cream') {
+        item.el.setAttribute('fill', skin.base);
+      } else if (item.role === 'cheek') {
+        item.el.setAttribute('fill', skin.cheek);
+      } else if (item.role === 'paw') {
+        item.el.setAttribute('fill', skin.paw);
+      }
+    }
+    if (traceFillOrange) {
+      traceFillOrange.setAttribute('fill', skin.cheek);
+    }
   }
 
   function getSkin() {
@@ -1455,6 +1614,93 @@ Hamcheeks.registerPack = function (levels) {
     }
   }
 
+  var SKIN_NAMES = { golden: 'Золотистый', gray: 'Серый', brown: 'Коричневый', lavender: 'Лавандовый', orange: 'Рыжий' };
+  function skinUnlockedLevel(index) {
+    return index <= 0 ? 0 : index * 10;
+  }
+  function renderStartScreen() {
+    var bestEl = document.getElementById('startBest');
+    if (bestEl) {
+      bestEl.textContent = progress.bestScore;
+    }
+    var row = document.getElementById('skinRow');
+    if (!row) {
+      return;
+    }
+    row.innerHTML = '';
+    for (var i = 0; i < SKIN_ORDER.length; i++) {
+      (function (index) {
+        var name = SKIN_ORDER[index];
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'skin-btn' + (skinUnlocked(index) ? '' : ' locked') + (currentSkin === name ? ' selected' : '');
+        btn.textContent = SKIN_NAMES[name];
+        if (!skinUnlocked(index)) {
+          var lock = document.createElement('span');
+          lock.className = 'skin-lock';
+          lock.textContent = 'Откроется после уровня ' + (index * 10);
+          btn.appendChild(lock);
+        }
+        if (skinUnlocked(index)) {
+          btn.addEventListener('click', function () {
+            chooseSkin(name, index);
+          });
+        }
+        row.appendChild(btn);
+      })(i);
+    }
+  }
+  function chooseSkin(name, index) {
+    if (!skinUnlocked(index)) {
+      return;
+    }
+    progress.skin = name;
+    currentSkin = name;
+    setSkin(name);
+    saveProgress();
+    renderStartScreen();
+  }
+  function showStartScreen() {
+    game.state = 'start';
+    var el = document.getElementById('startScreen');
+    if (el) {
+      el.style.display = 'flex';
+    }
+    renderStartScreen();
+  }
+  function hideStartScreen() {
+    var el = document.getElementById('startScreen');
+    if (el) {
+      el.style.display = 'none';
+    }
+  }
+  function startPlay() {
+    hideStartScreen();
+    var idx = progress.completedLevel | 0;
+    if (idx < 0) {
+      idx = 0;
+    }
+    if (idx > game.levels.length - 1) {
+      idx = game.levels.length - 1;
+    }
+    loadLevel(idx);
+  }
+  function resetProgress() {
+    if (!window.confirm('Точно?')) {
+      return;
+    }
+    try {
+      localStorage.removeItem(PROGRESS_KEY);
+    } catch (e) {
+    }
+    progress = { completedLevel: 0, bestScore: 0, skin: 'golden' };
+    currentSkin = 'golden';
+    setSkin('golden');
+    saveProgress();
+    renderStartScreen();
+  }
+
+
   function pickColor() {
     var chain = game.chain;
     var sp = game.spacing;
@@ -1839,12 +2085,21 @@ Hamcheeks.registerPack = function (levels) {
       }
       game.totalScore += game.score;
       playWin();
+      var completed = game.levelIndex + 1;
+      if (completed > progress.completedLevel) {
+        progress.completedLevel = completed;
+      }
+      if (game.totalScore > progress.bestScore) {
+        progress.bestScore = game.totalScore;
+      }
+      progress.skin = currentSkin;
+      saveProgress();
     } else if (state === 'loss') {
       playLose();
     }
     if (state === 'win') {
       if (game.levelIndex >= game.levels.length - 1) {
-        game.state = 'complete';
+        showStartScreen();
       } else {
         game.state = 'win';
       }
@@ -2434,6 +2689,21 @@ Hamcheeks.registerPack = function (levels) {
       window.visualViewport.addEventListener('resize', resizeCanvas);
     }
 
+    var playBtn = document.getElementById('startPlay');
+    if (playBtn) {
+      playBtn.addEventListener('click', function () {
+        unlockAudio();
+        startPlay();
+      });
+    }
+    var resetLink = document.getElementById('startReset');
+    if (resetLink) {
+      resetLink.addEventListener('click', function (event) {
+        event.preventDefault();
+        resetProgress();
+      });
+    }
+
     // Hidden skin test buttons: keys 1-5. Also window.setSkin(name).
     window.addEventListener('keydown', function (event) {
       unlockAudio();
@@ -2470,6 +2740,8 @@ Hamcheeks.registerPack = function (levels) {
           spacing: Math.round(game.spacing * 100) / 100,
           loaded: game.loaded,
           loadedItem: game.loadedItem,
+          skin: currentSkin,
+          progress: progress,
           frozen: game.freezeTimer > 0,
           freezeTimer: Math.round(game.freezeTimer * 100) / 100,
           shots: game.shots,
@@ -2551,6 +2823,9 @@ Hamcheeks.registerPack = function (levels) {
       },
       restart: function () {
         restartLevel();
+      },
+      setSkin: function (name) {
+        return setSkin(name);
       }
     };
   }
@@ -2747,11 +3022,17 @@ Hamcheeks.registerPack = function (levels) {
     }
     collectLevels();
     resizeCanvas();
-    loadLevel(0);
+    loadProgress();
+    var startIdx = Math.min(progress.completedLevel | 0, game.levels.length - 1);
+    if (startIdx < 0) {
+      startIdx = 0;
+    }
+    loadLevel(startIdx);
     exposeDebug();
     bindEvents();
     updateRig();
     drawScene();
+    showStartScreen();
     window.requestAnimationFrame(renderFrame);
   }
 
