@@ -596,7 +596,7 @@
  </g>
 </g>
   <g id="traceBadge">
-   <circle cx="132" cy="305" r="34" fill="#f1ddbc" stroke="#c9a87f" stroke-width="3.5"/>
+   <circle id="traceBadgeRim" cx="132" cy="305" r="34" fill="#EEDCBE" stroke="#B8936A" stroke-width="3.5"/>
    <circle id="traceSeed" cx="132" cy="305" r="20" fill="#c46a2b" stroke="#87431a" stroke-width="4"/>
    <circle id="traceSeedShine" cx="126" cy="299" r="5.5" fill="#fff6e2" opacity="0.8"/>
    <text id="traceItemMark" x="132" y="312" text-anchor="middle" font-size="20" font-weight="700" fill="#fff6e2" opacity="0">●</text>
@@ -734,43 +734,48 @@ Hamcheeks.registerPack = function (levels) {
   var SKINS = {
     golden: {
       label: 'Золотистый',
-      base: '#F9AA68', baseLight: '#F9D4A8', baseDark: '#E7955D',
-      cheek: '#E7955D', cheekShade: '#D97F3C', paw: '#E29683',
-      fur: '#f2b45c', furDark: '#d98a3e', furLight: '#ffe0b0', cream: '#fdf3dc', mark: '#e89a4a',
-      cheekLight: '#ffd3a6', ear: '#f7b7a8', earLight: '#fcd9cf',
-      nose: '#e08a76', line: '#8a4f2d', eye: '#3a2319', pupil: '#120a07', pawShade: '#d98374', whisker: '#b98a5c'
+      bodyLight: '#F9EBD5', bodyShade: '#F9D4A8',
+      cheekMain: '#F9AA68', cheekDark: '#E48155',
+      paw: '#E7CBB3',
+      fur: '#F9EBD5', furDark: '#F9D4A8', furLight: '#FFF4E6', cream: '#F9EBD5', mark: '#E48155',
+      cheek: '#F9AA68', cheekLight: '#FBC79A', cheekShade: '#E48155', ear: '#F7B7A8', earLight: '#FCD9CF',
+      nose: '#E08A76', line: '#8A4F2D', eye: '#3A2319', pupil: '#120A07', pawShade: '#D98374', whisker: '#B98A5C'
     },
     gray: {
       label: 'Серый',
-      base: '#C9CDD2', baseLight: '#E6E8EB', baseDark: '#A7ADB5',
-      cheek: '#BFC5CC', cheekShade: '#989DA4', paw: '#E7B6AD',
-      fur: '#c9cdd2', furDark: '#9aa0a8', furLight: '#eef0f2', cream: '#f4f4f1', mark: '#a3a8b0',
-      cheekLight: '#e8eaec', ear: '#e7b6ad', earLight: '#f7dcd6',
-      nose: '#d99890', line: '#6f737a', eye: '#2f3138', pupil: '#101114', pawShade: '#bd8a83', whisker: '#93897f'
+      bodyLight: '#EEF1F4', bodyShade: '#D5DBE1',
+      cheekMain: '#A9B2BC', cheekDark: '#8894A1',
+      paw: '#C9CDD2',
+      fur: '#EEF1F4', furDark: '#D5DBE1', furLight: '#F7F9FB', cream: '#EEF1F4', mark: '#8894A1',
+      cheek: '#A9B2BC', cheekLight: '#C9CDD2', cheekShade: '#8894A1', ear: '#E7B6AD', earLight: '#F7DCD6',
+      nose: '#D99890', line: '#6F737A', eye: '#2F3138', pupil: '#101114', pawShade: '#BD8A83', whisker: '#93897F'
     },
     brown: {
       label: 'Коричневый',
-      base: '#B9794A', baseLight: '#D9A878', baseDark: '#8E5A36',
-      cheek: '#C98A5A', cheekShade: '#9A6842', paw: '#E2A99B',
-      fur: '#b9794a', furDark: '#7a4a2e', furLight: '#e8c79f', cream: '#f8ecd9', mark: '#5f3a26',
-      cheekLight: '#eec8a3', ear: '#e2a99b', earLight: '#f6d5cd',
-      nose: '#cf8a78', line: '#4c2e1e', eye: '#2f1f16', pupil: '#100906', pawShade: '#b57c6d', whisker: '#96755a'
+      bodyLight: '#F0DCC4', bodyShade: '#DCC0A0',
+      cheekMain: '#B97A45', cheekDark: '#8E5527',
+      paw: '#C6A582',
+      fur: '#F0DCC4', furDark: '#DCC0A0', furLight: '#F8EDE0', cream: '#F0DCC4', mark: '#8E5527',
+      cheek: '#B97A45', cheekLight: '#D4A06A', cheekShade: '#8E5527', ear: '#E2A99B', earLight: '#F6D5CD',
+      nose: '#CF8A78', line: '#4C2E1E', eye: '#2F1F16', pupil: '#100906', pawShade: '#B57C6D', whisker: '#96755A'
     },
     lavender: {
       label: 'Лавандовый',
-      base: '#CFC3EF', baseLight: '#E7DEFA', baseDark: '#B3A3DF',
-      cheek: '#D8B3C8', cheekShade: '#B88FA8', paw: '#F0B7B5',
-      fur: '#cfc3ef', furDark: '#a798d6', furLight: '#eae3fb', cream: '#f8f3fa', mark: '#b7a7e6',
-      cheekLight: '#fbdcd9', ear: '#f4b8b3', earLight: '#fde2de',
-      nose: '#e59a9a', line: '#6b5a8f', eye: '#33294a', pupil: '#120e1c', pawShade: '#c58c97', whisker: '#8d7fb0'
+      bodyLight: '#EFE6F7', bodyShade: '#D8C8EC',
+      cheekMain: '#A984D6', cheekDark: '#8159B8',
+      paw: '#C4AFE0',
+      fur: '#EFE6F7', furDark: '#D8C8EC', furLight: '#F7F1FC', cream: '#EFE6F7', mark: '#8159B8',
+      cheek: '#A984D6', cheekLight: '#C9B2E8', cheekShade: '#8159B8', ear: '#F4B8B3', earLight: '#FDE2DE',
+      nose: '#E59A9A', line: '#6B5A8F', eye: '#33294A', pupil: '#120E1C', pawShade: '#C58C97', whisker: '#8D7FB0'
     },
     orange: {
       label: 'Рыжий',
-      base: '#E88A3A', baseLight: '#F5B46A', baseDark: '#CC6E28',
-      cheek: '#E07A35', cheekShade: '#B85F24', paw: '#EAB3A0',
-      fur: '#e8a55a', furDark: '#c9823b', furLight: '#f9d59d', cream: '#fbeed6', mark: '#cf8a40',
-      cheekLight: '#f3c690', ear: '#eab3a0', earLight: '#f9d9cc',
-      nose: '#d98870', line: '#7d4a2a', eye: '#3a2418', pupil: '#120a06', pawShade: '#c08a76', whisker: '#a87a50'
+      bodyLight: '#FBE2C6', bodyShade: '#F2C79A',
+      cheekMain: '#E8722C', cheekDark: '#B94E17',
+      paw: '#D9A074',
+      fur: '#FBE2C6', furDark: '#F2C79A', furLight: '#FDF0E0', cream: '#FBE2C6', mark: '#B94E17',
+      cheek: '#E8722C', cheekLight: '#F09A5A', cheekShade: '#B94E17', ear: '#EAB3A0', earLight: '#F9D9CC',
+      nose: '#D98870', line: '#7D4A2A', eye: '#3A2418', pupil: '#120A06', pawShade: '#C08A76', whisker: '#A87A50'
     }
   };
   var currentSkin = 'golden';
@@ -864,14 +869,30 @@ Hamcheeks.registerPack = function (levels) {
   var traceFillRoles = null;
   function traceFillRole(el, fill) {
     if (el && el.id === 'traceFillOrange') {
-      return 'cheek';
+      return 'cheekMain';
     }
+    if (el && (el.id === 'traceBadgeRim' || el.id === 'traceSeed' || el.id === 'traceSeedShine' || el.id === 'traceItemMark')) {
+      return 'keep';
+    }
+    if (el && el.closest && el.closest('#traceBadge, #traceBlink, #traceEarL, #traceEarR, #traceTail')) {
+      return 'keep';
+    }
+    var inCheek = el && el.closest && (el.closest('#traceCheekL') || el.closest('#traceCheekR'));
     var c = hexToHsl(fill);
     if (c.l < 0.24) {
       return 'keep';
     }
-    if (c.h >= 20 && c.h <= 42 && c.s >= 0.18 && c.l > 0.60) {
-      return 'cream';
+    if (inCheek) {
+      if (c.l > 0.72) {
+        return 'cheekMain';
+      }
+      return 'cheekDark';
+    }
+    if (c.h >= 20 && c.h <= 42 && c.s >= 0.18 && c.l > 0.72) {
+      return 'bodyLight';
+    }
+    if (c.h >= 20 && c.h <= 42 && c.s >= 0.18 && c.l > 0.60 && c.l <= 0.72) {
+      return 'bodyShade';
     }
     if (c.h >= 0 && c.h <= 26 && c.s >= 0.55 && c.l >= 0.40 && c.l <= 0.78) {
       return 'paw';
@@ -900,16 +921,20 @@ Hamcheeks.registerPack = function (levels) {
       var item = traceFillRoles[i];
       if (item.role === 'keep') {
         item.el.setAttribute('fill', item.fill);
-      } else if (item.role === 'cream') {
-        item.el.setAttribute('fill', skin.base);
-      } else if (item.role === 'cheek') {
-        item.el.setAttribute('fill', skin.cheek);
+      } else if (item.role === 'bodyLight') {
+        item.el.setAttribute('fill', skin.bodyLight);
+      } else if (item.role === 'bodyShade') {
+        item.el.setAttribute('fill', skin.bodyShade);
+      } else if (item.role === 'cheekMain') {
+        item.el.setAttribute('fill', skin.cheekMain);
+      } else if (item.role === 'cheekDark') {
+        item.el.setAttribute('fill', skin.cheekDark);
       } else if (item.role === 'paw') {
         item.el.setAttribute('fill', skin.paw);
       }
     }
     if (traceFillOrange) {
-      traceFillOrange.setAttribute('fill', skin.cheek);
+      traceFillOrange.setAttribute('fill', skin.cheekMain);
     }
   }
 
