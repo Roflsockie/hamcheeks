@@ -559,6 +559,11 @@
 <path d="M90,66c2.97,0,5.94,0,9,0c.33,.99,.66,1.98,1,3c-3.33-.67-6.67-1.33-10-2c0-.33,0-.66,0-1Z" fill="#FDE5C6"/>
 
   </g>
+  <g id="traceBadge">
+   <circle cx="132" cy="305" r="34" fill="#f1ddbc" stroke="#c9a87f" stroke-width="3.5"/>
+   <circle id="traceSeed" cx="132" cy="305" r="20" fill="#c46a2b" stroke="#87431a" stroke-width="4"/>
+   <circle id="traceSeedShine" cx="126" cy="299" r="5.5" fill="#fff6e2" opacity="0.8"/>
+  </g>
   <g id="traceBlink" opacity="0">
    <ellipse cx="91" cy="80" rx="12" ry="9" fill="#f0a061"/>
    <ellipse cx="171" cy="80" rx="12" ry="9" fill="#f0a061"/>
@@ -597,6 +602,15 @@
   var TRACE_NOSE_X = -7.2; // traced nose tip, local art units (svg 132.8, 32.5)
   var TRACE_NOSE_Y = -182.5; // front edge of the traced art, local art units
   var TRACE_AIM_LEN = 860; // max aim line length, in traced art units
+
+  var PROJECTILES = [
+    { name: 'copper', color: '#c46a2b', outline: '#87431a' },
+    { name: 'sapphire', color: '#2f6fd6', outline: '#1b4694' },
+    { name: 'emerald', color: '#2e9e5b', outline: '#1a6a3a' },
+    { name: 'ruby', color: '#c9303e', outline: '#8a1c27' },
+    { name: 'amethyst', color: '#8b5cd6', outline: '#5c36a1' }
+  ];
+  var PROJECTILE_PERIOD = 2.6; // seconds per loaded seed colour
 
   var COLORS = {
     backgroundTop: '#1b1f2c',
@@ -654,6 +668,19 @@
     return currentSkin;
   }
 
+  // Loaded projectile icon: a seed (colour, outline, highlight). Later item types
+  // can pass their own icon shape here.
+  function drawProjectileIcon(seed) {
+    if (!traceBadge.seed || !seed) {
+      return;
+    }
+    traceBadge.seed.setAttribute('fill', seed.color);
+    traceBadge.seed.setAttribute('stroke', seed.outline);
+    if (traceBadge.shine) {
+      traceBadge.shine.setAttribute('fill', '#fff6e2');
+    }
+  }
+
   window.setSkin = setSkin;
   window.getSkin = getSkin;
 
@@ -675,6 +702,10 @@
   };
   var traceRig = document.getElementById('traceRig');
   var traceBlink = document.getElementById('traceBlink');
+  var traceBadge = {
+    seed: document.getElementById('traceSeed'),
+    shine: document.getElementById('traceSeedShine')
+  };
 
   function collect(selector, parse) {
     var nodes = document.querySelectorAll(selector);
@@ -739,7 +770,8 @@
     gazeY: 0,
     moveAmt: 0,
     prevX: 0,
-    prevY: 0
+    prevY: 0,
+    projectileIndex: -1
   };
 
   function clamp(value, min, max) {
@@ -943,6 +975,13 @@
     var deg = 180 / Math.PI;
     var t = anim.time;
     var i;
+
+    // Loaded projectile: cycle through the seed colours over time.
+    var seedIndex = Math.floor(t / PROJECTILE_PERIOD) % PROJECTILES.length;
+    if (seedIndex !== anim.projectileIndex) {
+      anim.projectileIndex = seedIndex;
+      drawProjectileIcon(PROJECTILES[seedIndex]);
+    }
 
     var breathAmt = 0.5 - 0.5 * Math.cos((anim.breathe / BREATH_PERIOD) * Math.PI * 2);
     var breath = 1 + 0.025 * breathAmt;
