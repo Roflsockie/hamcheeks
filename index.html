@@ -594,6 +594,9 @@
   var TRACE_BOTTOM = 203; // traced art reach below centre, local units (art box 280 x 430)
   var TRACE_MARGIN = 0.045; // bottom margin as a share of the short view side
   var TRACE_AIM_GAP = 2.4; // default pointer height above centre, in traced art reaches
+  var TRACE_NOSE_X = -7.2; // traced nose tip, local art units (svg 132.8, 32.5)
+  var TRACE_NOSE_Y = -182.5; // front edge of the traced art, local art units
+  var TRACE_AIM_LEN = 860; // max aim line length, in traced art units
 
   var COLORS = {
     backgroundTop: '#1b1f2c',
@@ -1057,19 +1060,14 @@
   }
 
   function getNosePoint() {
-    var scale = hamster.radius / ART_UNIT;
-    var theta = aim.angle + Math.PI / 2;
     var breathAmt = 0.5 - 0.5 * Math.cos((anim.breathe / BREATH_PERIOD) * Math.PI * 2);
-    var rec = anim.recoil * 26 - 1.4 * breathAmt;
-    var vy = -124 + rec - (-40);
-    var a = anim.headLag;
-    var nlX = 0 - vy * Math.sin(a);
-    var nlY = -40 + vy * Math.cos(a);
-    var wx = nlX * Math.cos(theta) - nlY * Math.sin(theta);
-    var wy = nlX * Math.sin(theta) + nlY * Math.cos(theta);
+    var s = hamster.traceScale * (1 + 0.02 * breathAmt);
+    var theta = aim.angle + Math.PI / 2;
+    var wx = TRACE_NOSE_X * Math.cos(theta) - TRACE_NOSE_Y * Math.sin(theta);
+    var wy = TRACE_NOSE_X * Math.sin(theta) + TRACE_NOSE_Y * Math.cos(theta);
     return {
-      x: hamster.x + wx * scale,
-      y: hamster.y + wy * scale
+      x: hamster.x + wx * s,
+      y: hamster.y + wy * s
     };
   }
 
@@ -1096,23 +1094,23 @@
   }
 
   function drawAimLine() {
-    var r = hamster.radius;
+    var s = hamster.traceScale;
     var nose = getNosePoint();
     var ux = Math.cos(aim.angle);
     var uy = Math.sin(aim.angle);
     var dx = pointer.x - nose.x;
     var dy = pointer.y - nose.y;
     var along = dx * ux + dy * uy;
-    var length = Math.min(along, r * 2.8);
+    var length = Math.min(along, s * TRACE_AIM_LEN);
     if (length <= 1) {
       return;
     }
 
     ctx.save();
     ctx.strokeStyle = COLORS.aimLine;
-    ctx.lineWidth = Math.max(3, r * 0.075);
+    ctx.lineWidth = Math.max(1.5, s * 8);
     ctx.lineCap = 'round';
-    ctx.setLineDash([Math.max(8, r * 0.22), Math.max(8, r * 0.18)]);
+    ctx.setLineDash([Math.max(4, s * 30), Math.max(4, s * 22)]);
     ctx.beginPath();
     ctx.moveTo(nose.x, nose.y);
     ctx.lineTo(nose.x + ux * length, nose.y + uy * length);
@@ -1121,14 +1119,15 @@
   }
 
   function drawPointerMarker() {
-    var r = Math.max(4, hamster.radius * 0.09);
+    var s = hamster.traceScale;
+    var r = Math.max(3, s * 30);
 
     ctx.save();
     ctx.beginPath();
     ctx.arc(pointer.x, pointer.y, r, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255, 236, 200, 0.18)';
     ctx.fill();
-    ctx.lineWidth = Math.max(2, r * 0.45);
+    ctx.lineWidth = Math.max(1.5, s * 8);
     ctx.strokeStyle = COLORS.pointer;
     ctx.stroke();
     ctx.restore();
