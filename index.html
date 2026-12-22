@@ -694,6 +694,7 @@ Hamcheeks.registerPack = function (levels) {
   var game = {
     track: null,
     state: 'playing',
+    paused: false,
     chain: [],
     shot: null,
     effects: [],
@@ -1116,7 +1117,7 @@ Hamcheeks.registerPack = function (levels) {
     hamster.radius = Math.max(30, side * 0.16);
     hamster.traceScale = (hamster.radius / ART_UNIT) * TRACE_SCALE;
     hamster.x = view.width / 2;
-    hamster.y = view.height - hamster.traceScale * TRACE_BOTTOM - side * TRACE_MARGIN;
+    hamster.y = view.height / 2;
     anim.prevX = hamster.x;
     anim.prevY = hamster.y;
   }
@@ -1138,14 +1139,103 @@ Hamcheeks.registerPack = function (levels) {
     anim.earTwitchT = 0;
   }
 
+  function getPauseButtonPos() {
+    var side = Math.min(view.width, view.height);
+    var titleSize = clamp(side * 0.05, 18, 34);
+    var small = clamp(side * 0.027, 13, 19);
+    var padding = Math.max(14, side * 0.04);
+    var btnR = Math.max(10, small * 0.75);
+    var x = padding + btnR;
+    var y = padding + titleSize + 4 + small + 8 + btnR;
+    return { x: x, y: y, r: btnR };
+  }
+
+  function getPauseOverlayLayout() {
+    var w = view.width;
+    var h = view.height;
+    var panelW = Math.min(w * 0.72, 360);
+    var panelH = 170;
+    var px = (w - panelW) / 2;
+    var py = (h - panelH) / 2;
+    var btnW = panelW - 40;
+    var btnH = 40;
+    var bx = px + 20;
+    var b1y = py + 70;
+    var b2y = py + 120;
+    return {
+      panel: { x: px, y: py, w: panelW, h: panelH },
+      continueBtn: { x: bx, y: b1y, w: btnW, h: btnH },
+      restartBtn: { x: bx, y: b2y, w: btnW, h: btnH }
+    };
+  }
+
+  function pauseGame() {
+    if (game.state !== 'playing') {
+      return;
+    }
+    game.paused = true;
+    game.state = 'paused';
+    anim.puffTarget = 0;
+  }
+
+  function resumeGame() {
+    if (game.state !== 'paused') {
+      return;
+    }
+    game.paused = false;
+    game.state = 'playing';
+  }
+
+  function swapLoadedProjectile() {
+    if (game.loadedItem) {
+      game.loadedItem = null;
+      game.itemColor = null;
+    }
+    game.loaded = (game.loaded + 1) % PROJECTILES.length;
+    syncBadge();
+  }
+
   function handlePointerDown(event) {
     updatePointerFromEvent(event);
     unlockAudio();
+    if (event.button === 2) {
+      if (event.preventDefault) {
+        event.preventDefault();
+      }
+      if (game.state === 'playing') {
+        swapLoadedProjectile();
+      }
+      return;
+    }
+    if (event.button !== 0) {
+      return;
+    }
+    if (game.state === 'paused') {
+      var ol = getPauseOverlayLayout();
+      var c = ol.continueBtn;
+      var r = ol.restartBtn;
+      if (pointer.x >= c.x && pointer.x <= c.x + c.w && pointer.y >= c.y && pointer.y <= c.y + c.h) {
+        resumeGame();
+        return;
+      }
+      if (pointer.x >= r.x && pointer.x <= r.x + r.w && pointer.y >= r.y && pointer.y <= r.y + r.h) {
+        restartLevel();
+        return;
+      }
+      return;
+    }
+    // Pause button hit test (top-left).
+    var ppos = getPauseButtonPos();
+    if (game.state === 'playing' && Math.hypot(pointer.x - ppos.x, pointer.y - ppos.y) <= ppos.r + 6) {
+      pauseGame();
+      return;
+    }
     // Mute button hit test (top-right corner).
     var side = Math.min(view.width, view.height);
     var small = clamp(side * 0.027, 13, 19);
     var titleSize = clamp(side * 0.05, 18, 34);
     var padding = Math.max(14, side * 0.04);
+    var scoreSize = clamp(side * 0.032, 14, 22);
     var btnR = Math.max(10, small * 0.75);
     var btnX = view.width - padding - btnR;
     var seedY2 = padding + 2 + scoreSize + 6;
@@ -1167,7 +1257,9 @@ Hamcheeks.registerPack = function (levels) {
       loadLevel(0);
       return;
     }
-    anim.puffTarget = 1;
+    if (game.state === 'playing') {
+      anim.puffTarget = 1;
+    }
     if (canvas.setPointerCapture) {
       try {
         canvas.setPointerCapture(event.pointerId);
@@ -1185,7 +1277,7 @@ Hamcheeks.registerPack = function (levels) {
     updatePointerFromEvent(event);
     if (anim.puffTarget === 1) {
       anim.puffTarget = 0;
-      if (fireGameShot()) {
+      if (game.state === 'playing' && !game.paused && fireGameShot()) {
         triggerShot();
       }
     }
@@ -1604,6 +1696,7 @@ Hamcheeks.registerPack = function (levels) {
     game.levelIndex = clamp(index | 0, 0, game.levels.length - 1);
     game.level = game.levels[game.levelIndex];
     game.state = 'playing';
+    game.paused = false;
     anim.puffTarget = 0;
     game.projectiles = [];
     game.effects.length = 0;
@@ -2137,10 +2230,10 @@ Hamcheeks.registerPack = function (levels) {
     if (!game.track) {
       return;
     }
-    updateEffects(dt);
     if (game.state !== 'playing') {
       return;
     }
+    updateEffects(dt);
     if (game.popTimer > 0) {
       game.popTimer -= dt;
       if (game.popTimer <= 0) {
@@ -2294,6 +2387,66 @@ Hamcheeks.registerPack = function (levels) {
       ctx.strokeStyle = 'rgba(244, 230, 208, 0.75)';
       ctx.stroke();
     }
+
+    // Pause button (top-left), same style as mute button.
+    var ppos = getPauseButtonPos();
+    var pr = ppos.r;
+    var ppx = ppos.x;
+    var ppy = ppos.y;
+    ctx.beginPath();
+    ctx.arc(ppx, ppy, pr, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.10)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, pr * 0.18);
+    ctx.strokeStyle = 'rgba(244, 230, 208, 0.55)';
+    ctx.stroke();
+    // Pause icon: two vertical bars.
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.85)';
+    var bw = pr * 0.18;
+    var bh = pr * 0.55;
+    ctx.fillRect(ppx - pr * 0.28 - bw / 2, ppy - bh / 2, bw, bh);
+    ctx.fillRect(ppx + pr * 0.28 - bw / 2, ppy - bh / 2, bw, bh);
+
+    ctx.restore();
+  }
+
+  function drawPauseOverlay() {
+    if (game.state !== 'paused') {
+      return;
+    }
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fillRect(0, 0, view.width, view.height);
+    var ol = getPauseOverlayLayout();
+    var p = ol.panel;
+    ctx.fillStyle = 'rgba(30, 32, 46, 0.92)';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.strokeStyle = 'rgba(244, 230, 208, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.95)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var font = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.font = '700 24px ' + font;
+    ctx.fillText('Пауза', p.x + p.w / 2, p.y + 32);
+    // Continue button.
+    var c = ol.continueBtn;
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.12)';
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+    ctx.strokeStyle = 'rgba(244, 230, 208, 0.6)';
+    ctx.strokeRect(c.x, c.y, c.w, c.h);
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.95)';
+    ctx.font = '600 16px ' + font;
+    ctx.fillText('Продолжить', c.x + c.w / 2, c.y + c.h / 2);
+    // Restart button.
+    var r = ol.restartBtn;
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.12)';
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = 'rgba(244, 230, 208, 0.6)';
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = 'rgba(244, 230, 208, 0.95)';
+    ctx.fillText('Начать уровень заново', r.x + r.w / 2, r.y + r.h / 2);
     ctx.restore();
   }
 
@@ -2679,6 +2832,7 @@ Hamcheeks.registerPack = function (levels) {
     drawAimLine();
     drawPointerMarker();
     drawStateOverlay();
+    drawPauseOverlay();
     ctx.restore();
   }
 
@@ -2692,8 +2846,10 @@ Hamcheeks.registerPack = function (levels) {
     if (scorePulseVal > 0) {
       scorePulseVal = Math.max(0, scorePulseVal - dt * 4);
     }
-    updateHamster(dt);
-    updateGame(dt);
+    if (game.state === 'playing') {
+      updateHamster(dt);
+      updateGame(dt);
+    }
     updateRig();
     drawScene();
     window.requestAnimationFrame(renderFrame);
@@ -2704,6 +2860,9 @@ Hamcheeks.registerPack = function (levels) {
     canvas.addEventListener('pointermove', handlePointerMove, { passive: false });
     canvas.addEventListener('pointerup', handlePointerUp, { passive: false });
     canvas.addEventListener('pointercancel', handlePointerUp, { passive: false });
+    canvas.addEventListener('contextmenu', function (event) {
+      event.preventDefault();
+    }, { passive: false });
     canvas.addEventListener('touchmove', preventTouchScroll, { passive: false });
     canvas.addEventListener('gesturestart', preventTouchScroll, { passive: false });
     canvas.addEventListener('gesturechange', preventTouchScroll, { passive: false });
@@ -2732,6 +2891,14 @@ Hamcheeks.registerPack = function (levels) {
     // Hidden skin test buttons: keys 1-5. Also window.setSkin(name).
     window.addEventListener('keydown', function (event) {
       unlockAudio();
+      if (event.key === 'Escape') {
+        if (game.state === 'playing') {
+          pauseGame();
+        } else if (game.state === 'paused') {
+          resumeGame();
+        }
+        return;
+      }
       var index = '12345'.indexOf(event.key);
       if (index >= 0) {
         setSkin(SKIN_ORDER[index]);
@@ -2766,6 +2933,7 @@ Hamcheeks.registerPack = function (levels) {
           loaded: game.loaded,
           loadedItem: game.loadedItem,
           skin: currentSkin,
+          paused: game.paused,
           progress: progress,
           frozen: game.freezeTimer > 0,
           freezeTimer: Math.round(game.freezeTimer * 100) / 100,
