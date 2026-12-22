@@ -20,12 +20,15 @@
 
 - `AGENTS.md`: правила для агентов, которые работают с этим репозиторием.
 - `LESSONS.md`: короткие уроки репозитория (ошибка, как правильно).
+- `docs/WORKSPACE-INDEX.md`: ссылки на документы Workspace, которые читает агент.
 - `docs/RESEARCH.md`: что найдено про право, открытый код, уровни и название.
 - `docs/PLAN.md`: что решено и что дальше.
 
 ## Название
 
-Игра и репозиторий названы Vombo Combo 22.12.2026. В вебе и на GitHub игры с именем Vombo Combo на эту дату не нашлось. Рядом есть WomboCombo (с W): игра в Steam от студии wannabe с 18.09.2026 и студия Wombo Combo Games. Звучит одинаково, поэтому финальное имя за Ogi.
+22.12.2026 создан репозиторий `Roflsockie/vombo-combo` (через V). Игры с точным именем Vombo Combo в вебе и на GitHub не нашлось.
+
+22.12.2026 Ogi написал, что задумывал имя через W: Wombo Combo. Проверка: имя в игре уже занято. WomboCombo (с W) это игра в Steam от студии wannabe, вышла 18.09.2026: https://store.steampowered.com/app/4210240/WomboCombo . Ещё есть студия Wombo Combo Games из Фукуоки: https://wombocombogames.com . Точное имя репозитория `wombo-combo` у Roflsockie на GitHub свободно, но в играх Wombo Combo уже есть. Финальное имя за Ogi.
 
 ## Лицензия
 

@@ -1,6 +1,6 @@
 # Правила: Vombo Combo
 
-1. Прочитай этот файл, `LESSONS.md` и универсальный план: https://github.com/Roflsockie/Workspace/blob/main/docs/agents/UNIVERSAL-WORK-PLAN.md . Если задача Баффи без плана или противоречит ему, спроси её одной строкой и не начинай.
+1. Прочитай этот файл, `LESSONS.md`, универсальный план https://github.com/Roflsockie/Workspace/blob/main/docs/agents/UNIVERSAL-WORK-PLAN.md и список ссылок `docs/WORKSPACE-INDEX.md`. Если задача Баффи без плана или противоречит ему, спроси её одной строкой и не начинай.
 2. Сначала поищи готовое: веб, GitHub, форумы. Нашёл, скажи.
 3. Перед правкой файлов спроси Ogi. Одна задача, одно изменение.
 4. Меняй только то, о чём просили. Файл целиком не переписывай.
