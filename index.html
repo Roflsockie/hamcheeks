@@ -135,7 +135,7 @@
   </defs>
 
   <g id="shadow">
-    <ellipse cx="0" cy="0" rx="98" ry="58" fill="url(#gShadow)"/>
+    <ellipse cx="0" cy="0" rx="112" ry="70" fill="url(#gShadow)"/>
   </g>
 
   <g id="root" display="none">
@@ -590,6 +590,10 @@
   var TURN_SPEED = 12;
   var BREATH_PERIOD = 2;
   var ART_UNIT = 58; // hamster.radius / ART_UNIT = rig scale
+  var TRACE_SCALE = 0.132; // traced art scale relative to rig scale (1/5 of old 0.66)
+  var TRACE_BOTTOM = 203; // traced art reach below centre, local units (art box 280 x 430)
+  var TRACE_MARGIN = 0.045; // bottom margin as a share of the short view side
+  var TRACE_AIM_GAP = 2.4; // default pointer height above centre, in traced art reaches
 
   var COLORS = {
     backgroundTop: '#1b1f2c',
@@ -763,7 +767,7 @@
     placeHamster();
     if (!hasPointer) {
       pointer.x = hamster.x;
-      pointer.y = Math.max(hamster.radius * 5.2, hamster.y - hamster.radius * 5.2);
+      pointer.y = Math.max(0, hamster.y - hamster.traceScale * TRACE_BOTTOM * TRACE_AIM_GAP);
       pointer.active = true;
     } else {
       pointer.x = clamp(pointer.x, 0, width);
@@ -774,8 +778,9 @@
   function placeHamster() {
     var side = Math.min(view.width, view.height);
     hamster.radius = Math.max(30, side * 0.16);
+    hamster.traceScale = (hamster.radius / ART_UNIT) * TRACE_SCALE;
     hamster.x = view.width / 2;
-    hamster.y = view.height - hamster.radius * 2.55;
+    hamster.y = view.height - hamster.traceScale * TRACE_BOTTOM - side * TRACE_MARGIN;
     anim.prevX = hamster.x;
     anim.prevY = hamster.y;
   }
@@ -949,7 +954,7 @@
       'translate(' + f2(hamster.x) + ' ' + f2(hamster.y) + ') rotate(' + f2(aim.angle * deg + 90) + ') scale(' + scale.toFixed(4) + ')');
 
     // Traced vector hamster: whole rig + blink overlay.
-    var traceScale = scale * 0.66 * (1 + 0.02 * breathAmt);
+    var traceScale = hamster.traceScale * (1 + 0.02 * breathAmt);
     if (traceRig) {
       traceRig.setAttribute('transform',
         'translate(' + f2(hamster.x) + ' ' + f2(hamster.y) + ') rotate(' + f2(aim.angle * deg + 90) + ') scale(' + traceScale.toFixed(4) + ')');
@@ -957,9 +962,9 @@
     }
 
     // Shadow in screen space, slightly below, shrinks while puffed.
-    var shadowScale = scale * (1 - 0.14 * puff) * (1 + 0.01 * breathAmt);
+    var shadowScale = hamster.traceScale * (1 - 0.14 * puff) * (1 + 0.01 * breathAmt);
     parts.shadow.setAttribute('transform',
-      'translate(' + f2(hamster.x) + ' ' + f2(hamster.y + r * 0.72) + ') scale(' + shadowScale.toFixed(4) + ')');
+      'translate(' + f2(hamster.x) + ' ' + f2(hamster.y + hamster.traceScale * 48) + ') scale(' + shadowScale.toFixed(4) + ')');
 
     // Body wrap: turn lag + breathing + slight squash while puffed.
     var sx = breath * (1 + 0.05 * puff);
