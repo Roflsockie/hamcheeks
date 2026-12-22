@@ -26,10 +26,270 @@
     touch-action: none;
     cursor: crosshair;
   }
+  #rig {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    display: block;
+    overflow: visible;
+    pointer-events: none;
+    shape-rendering: geometricPrecision;
+    --fur: #f2b45c;
+    --furDark: #d98a3e;
+    --furLight: #ffe0b0;
+    --cream: #fdf3dc;
+    --mark: #e89a4a;
+    --cheek: #f5a25e;
+    --cheekLight: #ffd3a6;
+    --cheekShade: #d97f3c;
+    --ear: #f7b7a8;
+    --earLight: #fcd9cf;
+    --nose: #e08a76;
+    --line: #8a4f2d;
+    --eye: #3a2319;
+    --pupil: #120a07;
+    --paw: #f2a996;
+    --pawShade: #d98374;
+    --whisker: #b98a5c;
+  }
+  .st-fur { stop-color: var(--fur); }
+  .st-furLight { stop-color: var(--furLight); }
+  .st-furDark { stop-color: var(--furDark); }
+  .st-cream { stop-color: var(--cream); }
+  .st-mark { stop-color: var(--mark); }
+  .st-cheek { stop-color: var(--cheek); }
+  .st-cheekLight { stop-color: var(--cheekLight); }
+  .st-cheekShade { stop-color: var(--cheekShade); }
+  .ln { fill: none; stroke: var(--line); stroke-linejoin: round; stroke-linecap: round; }
+  .sh-furDark { fill: var(--furDark); stroke: var(--line); stroke-width: 2.8; stroke-linejoin: round; }
+  .sh-paw { fill: var(--paw); stroke: var(--line); stroke-width: 2.8; stroke-linejoin: round; }
+  .sh-ear { fill: var(--ear); stroke: var(--line); stroke-width: 2.8; stroke-linejoin: round; }
+  .sh-nose { fill: var(--nose); stroke: var(--line); stroke-width: 2.6; stroke-linejoin: round; }
+  .sh-cheek { fill: url(#gCheek); stroke: var(--line); stroke-width: 3.2; stroke-linejoin: round; }
+  .ear-inner { fill: var(--earLight); }
+  .paw-crease { fill: none; stroke: var(--pawShade); stroke-width: 1.4; stroke-linecap: round; opacity: .85; }
+  .whisker path { fill: none; stroke: var(--whisker); stroke-width: 1.9; stroke-linecap: round; opacity: .92; }
+  .pat { display: none; }
+  #rig[data-skin="golden"] .pat-golden,
+  #rig[data-skin="gray"] .pat-gray,
+  #rig[data-skin="brown"] .pat-brown,
+  #rig[data-skin="lavender"] .pat-lavender,
+  #rig[data-skin="orange"] .pat-orange { display: inline; }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<svg id="rig" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-skin="golden" aria-hidden="true">
+  <defs>
+    <radialGradient id="gBody" cx="50%" cy="35%" r="75%">
+      <stop offset="0" class="st-furLight"/>
+      <stop offset="0.5" class="st-fur"/>
+      <stop offset="1" class="st-furDark"/>
+    </radialGradient>
+    <linearGradient id="gHead" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" class="st-furLight"/>
+      <stop offset="0.55" class="st-fur"/>
+      <stop offset="1" class="st-fur"/>
+    </linearGradient>
+    <radialGradient id="gCheek" cx="40%" cy="32%" r="72%">
+      <stop offset="0" class="st-cheekLight"/>
+      <stop offset="0.5" class="st-cheek"/>
+      <stop offset="1" class="st-cheekShade"/>
+    </radialGradient>
+    <radialGradient id="gMark">
+      <stop offset="0" class="st-mark" stop-opacity=".95"/>
+      <stop offset="0.6" class="st-mark" stop-opacity=".65"/>
+      <stop offset="1" class="st-mark" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gMarkDeep">
+      <stop offset="0" class="st-furDark" stop-opacity=".85"/>
+      <stop offset="1" class="st-furDark" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gCream">
+      <stop offset="0" class="st-cream" stop-opacity=".95"/>
+      <stop offset="0.6" class="st-cream" stop-opacity=".65"/>
+      <stop offset="1" class="st-cream" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gBlaze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" class="st-cream" stop-opacity=".9"/>
+      <stop offset="1" class="st-cream" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gSheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".17"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="gShadow">
+      <stop offset="0" stop-color="#000000" stop-opacity=".85"/>
+      <stop offset="0.55" stop-color="#000000" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="bodyClip">
+      <path d="M 0 -80 C 26 -80 44 -64 50 -36 C 56 -10 70 24 68 56 C 66 88 40 108 0 108 C -40 108 -66 88 -68 56 C -70 24 -56 -10 -50 -36 C -44 -64 -26 -80 0 -80 Z"/>
+    </clipPath>
+    <clipPath id="eyeClip">
+      <circle cx="0" cy="0" r="9.2"/>
+    </clipPath>
+  </defs>
+
+  <g id="shadow">
+    <ellipse cx="0" cy="0" rx="98" ry="58" fill="url(#gShadow)"/>
+  </g>
+
+  <g id="root">
+    <g id="tail" transform="translate(0 0)">
+      <path class="sh-ear" d="M 0 98 C 9 98 14 105 14 112 C 14 120 8 125 0 125 C -8 125 -14 120 -14 112 C -14 105 -9 98 0 98 Z"/>
+      <ellipse cx="-3.5" cy="106" rx="5" ry="4" fill="var(--earLight)" opacity=".7"/>
+    </g>
+
+    <g id="hindPaws">
+      <g class="hind-paw" data-side="-1" transform="translate(-55 86) rotate(34) scale(-0.85 0.85)">
+        <path class="sh-paw" d="M 0 8 C -4 2 -3 -5 2 -7 C 6 -10 11 -9 13 -6 C 15 -10 21 -10 23 -6 C 26 -9 31 -7 31 -3 C 33 3 28 9 22 9 C 19 13 10 14 5 12 C 1 11 -1 10 0 8 Z"/>
+        <path class="paw-crease" d="M 10.5 -4 C 11.5 0 11.5 3 10.5 6 M 19.5 -3 C 20.5 1 20.5 4 19.5 7"/>
+      </g>
+      <g class="hind-paw" data-side="1" transform="translate(55 86) rotate(-34) scale(0.85 0.85)">
+        <path class="sh-paw" d="M 0 8 C -4 2 -3 -5 2 -7 C 6 -10 11 -9 13 -6 C 15 -10 21 -10 23 -6 C 26 -9 31 -7 31 -3 C 33 3 28 9 22 9 C 19 13 10 14 5 12 C 1 11 -1 10 0 8 Z"/>
+        <path class="paw-crease" d="M 10.5 -4 C 11.5 0 11.5 3 10.5 6 M 19.5 -3 C 20.5 1 20.5 4 19.5 7"/>
+      </g>
+    </g>
+
+    <g id="body">
+      <path d="M 0 -80 C 26 -80 44 -64 50 -36 C 56 -10 70 24 68 56 C 66 88 40 108 0 108 C -40 108 -66 88 -68 56 C -70 24 -56 -10 -50 -36 C -44 -64 -26 -80 0 -80 Z" fill="url(#gBody)"/>
+      <g clip-path="url(#bodyClip)">
+        <ellipse cx="-30" cy="10" rx="26" ry="62" fill="url(#gSheen)" transform="rotate(8 -30 10)"/>
+        <ellipse cx="34" cy="30" rx="18" ry="48" fill="url(#gSheen)" opacity=".35" transform="rotate(-10 34 30)"/>
+      </g>
+      <path class="ln" stroke-width="3.4" d="M 0 -80 C 26 -80 44 -64 50 -36 C 56 -10 70 24 68 56 C 66 88 40 108 0 108 C -40 108 -66 88 -68 56 C -70 24 -56 -10 -50 -36 C -44 -64 -26 -80 0 -80 Z"/>
+    </g>
+
+    <g id="backPattern" clip-path="url(#bodyClip)">
+      <g class="pat pat-golden">
+        <ellipse cx="0" cy="54" rx="36" ry="72" fill="url(#gMark)"/>
+        <ellipse cx="0" cy="58" rx="16" ry="48" fill="url(#gMarkDeep)" opacity=".75"/>
+        <ellipse cx="-40" cy="72" rx="26" ry="34" fill="url(#gCream)" opacity=".65"/>
+        <ellipse cx="40" cy="72" rx="26" ry="34" fill="url(#gCream)" opacity=".65"/>
+      </g>
+      <g class="pat pat-gray">
+        <ellipse cx="0" cy="24" rx="44" ry="66" fill="url(#gMark)"/>
+        <ellipse cx="0" cy="30" rx="15" ry="58" fill="url(#gMarkDeep)" opacity=".7"/>
+        <ellipse cx="0" cy="78" rx="50" ry="40" fill="url(#gCream)" opacity=".8"/>
+        <ellipse cx="-42" cy="48" rx="22" ry="34" fill="url(#gCream)" opacity=".7"/>
+        <ellipse cx="42" cy="48" rx="22" ry="34" fill="url(#gCream)" opacity=".7"/>
+      </g>
+      <g class="pat pat-brown">
+        <ellipse cx="0" cy="72" rx="58" ry="48" fill="url(#gCream)" opacity=".9"/>
+        <ellipse cx="0" cy="46" rx="42" ry="46" fill="url(#gMark)"/>
+        <ellipse cx="0" cy="50" rx="20" ry="26" fill="url(#gMarkDeep)" opacity=".6"/>
+        <ellipse cx="0" cy="-26" rx="34" ry="32" fill="url(#gMark)" opacity=".8"/>
+      </g>
+      <g class="pat pat-lavender">
+        <ellipse cx="0" cy="62" rx="54" ry="52" fill="url(#gCream)"/>
+        <ellipse cx="0" cy="50" rx="38" ry="44" fill="url(#gMark)"/>
+        <ellipse cx="0" cy="-26" rx="34" ry="32" fill="url(#gCream)" opacity=".7"/>
+      </g>
+      <g class="pat pat-orange">
+        <ellipse cx="0" cy="56" rx="36" ry="70" fill="url(#gMark)"/>
+        <ellipse cx="0" cy="60" rx="16" ry="42" fill="url(#gMarkDeep)" opacity=".6"/>
+        <ellipse cx="-40" cy="74" rx="24" ry="32" fill="url(#gCream)" opacity=".75"/>
+        <ellipse cx="40" cy="74" rx="24" ry="32" fill="url(#gCream)" opacity=".75"/>
+      </g>
+    </g>
+
+    <g id="cheeks">
+      <g class="cheek" data-side="-1" transform="translate(-40 -46)">
+        <path class="sh-cheek" d="M 0 -26 C 17 -26 29 -15 29 0 C 29 16 17 27 0 27 C -17 27 -29 16 -29 0 C -29 -15 -17 -26 0 -26 Z"/>
+        <ellipse cx="-7" cy="-11" rx="11" ry="6.5" fill="var(--cheekLight)" opacity=".75" transform="rotate(-24 -7 -11)"/>
+        <path d="M -22 13 C -14 22 14 22 22 13 C 14 17 -14 17 -22 13 Z" fill="var(--cheekShade)" opacity=".55"/>
+      </g>
+      <g class="cheek" data-side="1" transform="translate(40 -46)">
+        <path class="sh-cheek" d="M 0 -26 C 17 -26 29 -15 29 0 C 29 16 17 27 0 27 C -17 27 -29 16 -29 0 C -29 -15 -17 -26 0 -26 Z"/>
+        <ellipse cx="-7" cy="-11" rx="11" ry="6.5" fill="var(--cheekLight)" opacity=".75" transform="rotate(-24 -7 -11)"/>
+        <path d="M -22 13 C -14 22 14 22 22 13 C 14 17 -14 17 -22 13 Z" fill="var(--cheekShade)" opacity=".55"/>
+      </g>
+    </g>
+
+    <g id="ears">
+      <g class="ear" data-side="-1" transform="translate(-38 -74) rotate(18) scale(-1 1)">
+        <path class="sh-furDark" d="M 0 -11 C 7 -16 18 -13 21 -3 C 23 6 16 13 6 12 C 0 11 -3 3 0 -11 Z"/>
+        <path class="ear-inner" d="M 5 -7 C 10 -10 16 -8 17 -2 C 18 3 14 7 8 6 C 4 5 3 1 5 -7 Z"/>
+      </g>
+      <g class="ear" data-side="1" transform="translate(38 -74) rotate(-18) scale(1 1)">
+        <path class="sh-furDark" d="M 0 -11 C 7 -16 18 -13 21 -3 C 23 6 16 13 6 12 C 0 11 -3 3 0 -11 Z"/>
+        <path class="ear-inner" d="M 5 -7 C 10 -10 16 -8 17 -2 C 18 3 14 7 8 6 C 4 5 3 1 5 -7 Z"/>
+      </g>
+    </g>
+
+    <g id="head">
+      <path d="M -45 -50 C -49 -72 -44 -98 -27 -113 C -16 -122 -7 -126 0 -126 C 7 -126 16 -122 27 -113 C 44 -98 49 -72 45 -50 C 36 -42 20 -38 0 -38 C -20 -38 -36 -42 -45 -50 Z" fill="url(#gHead)"/>
+      <path d="M 0 -122 C 9 -112 13 -96 11 -76 C 8 -60 5 -48 0 -44 C -5 -48 -8 -60 -11 -76 C -13 -96 -9 -112 0 -122 Z" fill="url(#gBlaze)"/>
+      <path class="ln" stroke-width="3.4" d="M -45 -50 C -49 -72 -44 -98 -27 -113 C -16 -122 -7 -126 0 -126 C 7 -126 16 -122 27 -113 C 44 -98 49 -72 45 -50"/>
+    </g>
+
+    <g id="eyes">
+      <g class="eye" transform="translate(-26 -86)">
+        <circle r="10.2" fill="var(--eye)"/>
+        <g class="eye-ball">
+          <circle class="pupil" r="4.8" fill="var(--pupil)"/>
+          <circle cx="-2.2" cy="-2.5" r="2.5" fill="#ffffff" opacity=".96"/>
+          <circle cx="2.2" cy="2.2" r="1.2" fill="#ffffff" opacity=".75"/>
+        </g>
+        <g clip-path="url(#eyeClip)">
+          <ellipse class="lid" cx="0" cy="-22" rx="11.5" ry="10.5" fill="var(--fur)" stroke="var(--line)" stroke-width="1.8"/>
+        </g>
+      </g>
+      <g class="eye" transform="translate(26 -86)">
+        <circle r="10.2" fill="var(--eye)"/>
+        <g class="eye-ball">
+          <circle class="pupil" r="4.8" fill="var(--pupil)"/>
+          <circle cx="-2.2" cy="-2.5" r="2.5" fill="#ffffff" opacity=".96"/>
+          <circle cx="2.2" cy="2.2" r="1.2" fill="#ffffff" opacity=".75"/>
+        </g>
+        <g clip-path="url(#eyeClip)">
+          <ellipse class="lid" cx="0" cy="-22" rx="11.5" ry="10.5" fill="var(--fur)" stroke="var(--line)" stroke-width="1.8"/>
+        </g>
+      </g>
+    </g>
+
+    <g id="nose">
+      <path class="sh-nose" d="M 0 -130 C 5 -130 9 -126 9 -122 C 9 -117 4 -114 0 -114 C -4 -114 -9 -117 -9 -122 C -9 -126 -5 -130 0 -130 Z"/>
+      <ellipse cx="-3" cy="-125.5" rx="2.6" ry="1.7" fill="#ffffff" opacity=".5"/>
+    </g>
+
+    <g id="whiskers">
+      <g class="whisker" data-side="-1" data-angle="-32" data-flare="-18" data-rootx="17" data-rooty="-117" data-phase="0">
+        <path d="M 0 0 C 12 -7 25 -8 37 -3"/>
+      </g>
+      <g class="whisker" data-side="-1" data-angle="-13" data-flare="-5" data-rootx="20" data-rooty="-111" data-phase="1.3">
+        <path d="M 0 0 C 13 -2 27 0 40 5"/>
+      </g>
+      <g class="whisker" data-side="-1" data-angle="3" data-flare="12" data-rootx="21" data-rooty="-104" data-phase="2.6">
+        <path d="M 0 0 C 12 2 23 7 33 14"/>
+      </g>
+      <g class="whisker" data-side="1" data-angle="-32" data-flare="-18" data-rootx="17" data-rooty="-117" data-phase="0.7">
+        <path d="M 0 0 C 12 -7 25 -8 37 -3"/>
+      </g>
+      <g class="whisker" data-side="1" data-angle="-13" data-flare="-5" data-rootx="20" data-rooty="-111" data-phase="2.0">
+        <path d="M 0 0 C 13 -2 27 0 40 5"/>
+      </g>
+      <g class="whisker" data-side="1" data-angle="3" data-flare="12" data-rootx="21" data-rooty="-104" data-phase="3.3">
+        <path d="M 0 0 C 12 2 23 7 33 14"/>
+      </g>
+    </g>
+
+    <g id="frontPaws">
+      <g class="front-paw" data-side="-1" transform="translate(-50 -30) rotate(50) scale(-0.78 0.78)">
+        <path class="sh-paw" d="M 0 8 C -4 2 -3 -5 2 -7 C 6 -10 11 -9 13 -6 C 15 -10 21 -10 23 -6 C 26 -9 31 -7 31 -3 C 33 3 28 9 22 9 C 19 13 10 14 5 12 C 1 11 -1 10 0 8 Z"/>
+        <path class="paw-crease" d="M 10.5 -4 C 11.5 0 11.5 3 10.5 6 M 19.5 -3 C 20.5 1 20.5 4 19.5 7"/>
+      </g>
+      <g class="front-paw" data-side="1" transform="translate(50 -30) rotate(-50) scale(0.78 0.78)">
+        <path class="sh-paw" d="M 0 8 C -4 2 -3 -5 2 -7 C 6 -10 11 -9 13 -6 C 15 -10 21 -10 23 -6 C 26 -9 31 -7 31 -3 C 33 3 28 9 22 9 C 19 13 10 14 5 12 C 1 11 -1 10 0 8 Z"/>
+        <path class="paw-crease" d="M 10.5 -4 C 11.5 0 11.5 3 10.5 6 M 19.5 -3 C 20.5 1 20.5 4 19.5 7"/>
+      </g>
+    </g>
+  </g>
+</svg>
 <script>
 /*
  * Hamcheeks - single-file game skeleton.
@@ -41,52 +301,167 @@
 
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d');
+  var svg = document.getElementById('rig');
 
   var view = { width: 0, height: 0, dpr: 1 };
   var hamster = { x: 0, y: 0, radius: 48 };
   var pointer = { x: 0, y: 0, active: false };
   var hasPointer = false;
   var aim = { angle: -Math.PI / 2 };
-  var motion = {
-    breathe: 0,
-    puff: 0,
-    puffTarget: 0,
-    recoilTime: 0,
-    recoilActive: false
-  };
   var lastTime = 0;
 
   var TURN_SPEED = 12;
-  var PUFF_UP_SPEED = 12;
-  var PUFF_DOWN_SPEED = 7;
   var BREATH_PERIOD = 2;
-  var RECOIL_DURATION = 0.32;
+  var ART_UNIT = 58; // hamster.radius / ART_UNIT = rig scale
 
   var COLORS = {
     backgroundTop: '#1b1f2c',
     backgroundBottom: '#10121a',
     title: '#f4e6d0',
     aimLine: 'rgba(255, 236, 200, 0.75)',
-    pointer: 'rgba(255, 236, 200, 0.9)',
-    fur: '#d98a4e',
-    furLight: '#f2b071',
-    furDark: '#b96f3a',
-    furStripe: '#8f5328',
-    tail: '#f2b071',
-    cheek: '#f2a6a0',
-    cheekLight: '#f8c6c0',
-    innerEar: '#f7b6b0',
-    eye: '#2a1c16',
-    eyeShine: '#ffffff',
-    nose: '#7a4a3c',
-    paw: '#f2a6a0',
-    pawLine: 'rgba(122, 74, 60, 0.55)',
-    whisker: 'rgba(246, 219, 184, 0.8)',
-    shadow: 'rgba(0, 0, 0, 0.35)'
+    pointer: 'rgba(255, 236, 200, 0.9)'
+  };
+
+  var SKIN_ORDER = ['golden', 'gray', 'brown', 'lavender', 'orange'];
+  var SKINS = {
+    golden: {
+      fur: '#f2b45c', furDark: '#d98a3e', furLight: '#ffe0b0', cream: '#fdf3dc', mark: '#e89a4a',
+      cheek: '#f5a25e', cheekLight: '#ffd3a6', cheekShade: '#d97f3c', ear: '#f7b7a8', earLight: '#fcd9cf',
+      nose: '#e08a76', line: '#8a4f2d', eye: '#3a2319', pupil: '#120a07', paw: '#f2a996', pawShade: '#d98374', whisker: '#b98a5c'
+    },
+    gray: {
+      fur: '#c9cdd2', furDark: '#9aa0a8', furLight: '#eef0f2', cream: '#f4f4f1', mark: '#a3a8b0',
+      cheek: '#c2c5ca', cheekLight: '#e8eaec', cheekShade: '#989da4', ear: '#e7b6ad', earLight: '#f7dcd6',
+      nose: '#d99890', line: '#6f737a', eye: '#2f3138', pupil: '#101114', paw: '#e7b6ad', pawShade: '#bd8a83', whisker: '#93897f'
+    },
+    brown: {
+      fur: '#b9794a', furDark: '#7a4a2e', furLight: '#e8c79f', cream: '#f8ecd9', mark: '#5f3a26',
+      cheek: '#c99568', cheekLight: '#eec8a3', cheekShade: '#9a6842', ear: '#e2a99b', earLight: '#f6d5cd',
+      nose: '#cf8a78', line: '#4c2e1e', eye: '#2f1f16', pupil: '#100906', paw: '#e2a99b', pawShade: '#b57c6d', whisker: '#96755a'
+    },
+    lavender: {
+      fur: '#cfc3ef', furDark: '#a798d6', furLight: '#eae3fb', cream: '#f8f3fa', mark: '#b7a7e6',
+      cheek: '#f0b7b5', cheekLight: '#fbdcd9', cheekShade: '#d18f92', ear: '#f4b8b3', earLight: '#fde2de',
+      nose: '#e59a9a', line: '#6b5a8f', eye: '#33294a', pupil: '#120e1c', paw: '#f0b7b5', pawShade: '#c58c97', whisker: '#8d7fb0'
+    },
+    orange: {
+      fur: '#e8a55a', furDark: '#c9823b', furLight: '#f9d59d', cream: '#fbeed6', mark: '#cf8a40',
+      cheek: '#d99a62', cheekLight: '#f3c690', cheekShade: '#b17746', ear: '#eab3a0', earLight: '#f9d9cc',
+      nose: '#d98870', line: '#7d4a2a', eye: '#3a2418', pupil: '#120a06', paw: '#eab3a0', pawShade: '#c08a76', whisker: '#a87a50'
+    }
+  };
+  var currentSkin = 'golden';
+
+  function setSkin(name) {
+    var skin = SKINS[name];
+    if (!skin) {
+      return false;
+    }
+    var keys = Object.keys(skin);
+    for (var i = 0; i < keys.length; i++) {
+      svg.style.setProperty('--' + keys[i], skin[keys[i]]);
+    }
+    svg.setAttribute('data-skin', name);
+    currentSkin = name;
+    return true;
+  }
+
+  function getSkin() {
+    return currentSkin;
+  }
+
+  window.setSkin = setSkin;
+  window.getSkin = getSkin;
+
+  // Rig elements.
+  var parts = {
+    root: document.getElementById('root'),
+    shadow: document.getElementById('shadow'),
+    tail: document.getElementById('tail'),
+    hind: document.getElementById('hindPaws'),
+    body: document.getElementById('body'),
+    pattern: document.getElementById('backPattern'),
+    cheeks: document.getElementById('cheeks'),
+    ears: document.getElementById('ears'),
+    head: document.getElementById('head'),
+    eyes: document.getElementById('eyes'),
+    nose: document.getElementById('nose'),
+    whiskers: document.getElementById('whiskers'),
+    front: document.getElementById('frontPaws')
+  };
+
+  function collect(selector, parse) {
+    var nodes = document.querySelectorAll(selector);
+    var list = [];
+    for (var i = 0; i < nodes.length; i++) {
+      list.push(parse(nodes[i]));
+    }
+    return list;
+  }
+
+  var cheekEls = collect('#cheeks .cheek', function (n) { return { el: n, side: Number(n.getAttribute('data-side')) }; });
+  var earEls = collect('#ears .ear', function (n) { return { el: n, side: Number(n.getAttribute('data-side')) }; });
+  var hindEls = collect('#hindPaws .hind-paw', function (n) { return { el: n, side: Number(n.getAttribute('data-side')) }; });
+  var frontEls = collect('#frontPaws .front-paw', function (n) { return { el: n, side: Number(n.getAttribute('data-side')) }; });
+  var whiskerEls = collect('#whiskers .whisker', function (n) {
+    return {
+      el: n,
+      side: Number(n.getAttribute('data-side')),
+      angle: Number(n.getAttribute('data-angle')),
+      flare: Number(n.getAttribute('data-flare')),
+      rootX: Number(n.getAttribute('data-rootx')),
+      rootY: Number(n.getAttribute('data-rooty')),
+      phase: Number(n.getAttribute('data-phase'))
+    };
+  });
+  var eyeEls = collect('#eyes .eye', function (n) {
+    return {
+      el: n,
+      ball: n.querySelector('.eye-ball'),
+      pupil: n.querySelector('.pupil'),
+      lid: n.querySelector('.lid')
+    };
+  });
+
+  // All animation is time based (seconds), springs settle on their own.
+  var anim = {
+    time: 0,
+    breathe: 0,
+    puff: 0,
+    puffTarget: 0,
+    recoil: 0,
+    recoilVel: 0,
+    earTwitchT: -1,
+    earTwitchTimer: 2.2,
+    blinkT: -1,
+    blinkTimer: 2.8,
+    blink: 0,
+    flare: 0,
+    flareVel: 0,
+    pawShake: 0,
+    pawShakeVel: 0,
+    tailFlick: 0,
+    tailFlickVel: 0,
+    hindBrace: 0,
+    hindBraceVel: 0,
+    bodyLag: 0,
+    bodyLagVel: 0,
+    headLag: 0,
+    headLagVel: 0,
+    turnSpeed: 0,
+    gazeX: 0,
+    gazeY: 0,
+    moveAmt: 0,
+    prevX: 0,
+    prevY: 0
   };
 
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
+  }
+
+  function wrapAngle(angle) {
+    return Math.atan2(Math.sin(angle), Math.cos(angle));
   }
 
   function resizeCanvas() {
@@ -104,10 +479,12 @@
     canvas.style.height = height + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+
     placeHamster();
     if (!hasPointer) {
       pointer.x = hamster.x;
-      pointer.y = Math.max(hamster.radius * 2.5, hamster.y - hamster.radius * 3);
+      pointer.y = Math.max(hamster.radius * 5.2, hamster.y - hamster.radius * 5.2);
       pointer.active = true;
     } else {
       pointer.x = clamp(pointer.x, 0, width);
@@ -117,9 +494,11 @@
 
   function placeHamster() {
     var side = Math.min(view.width, view.height);
-    hamster.radius = Math.max(28, side * 0.14);
+    hamster.radius = Math.max(30, side * 0.16);
     hamster.x = view.width / 2;
-    hamster.y = view.height - hamster.radius * 1.9;
+    hamster.y = view.height - hamster.radius * 2.55;
+    anim.prevX = hamster.x;
+    anim.prevY = hamster.y;
   }
 
   function updatePointerFromEvent(event) {
@@ -130,9 +509,18 @@
     hasPointer = true;
   }
 
+  function triggerShot() {
+    anim.recoilVel += 5.8;
+    anim.flareVel += 8;
+    anim.pawShakeVel += 7;
+    anim.tailFlickVel += 8;
+    anim.hindBraceVel += 5;
+    anim.earTwitchT = 0;
+  }
+
   function handlePointerDown(event) {
     updatePointerFromEvent(event);
-    motion.puffTarget = 1;
+    anim.puffTarget = 1;
     if (canvas.setPointerCapture) {
       try {
         canvas.setPointerCapture(event.pointerId);
@@ -148,10 +536,9 @@
 
   function handlePointerUp(event) {
     updatePointerFromEvent(event);
-    if (motion.puffTarget === 1) {
-      motion.puffTarget = 0;
-      motion.recoilTime = 0;
-      motion.recoilActive = true;
+    if (anim.puffTarget === 1) {
+      anim.puffTarget = 0;
+      triggerShot();
     }
   }
 
@@ -160,50 +547,237 @@
   }
 
   function updateHamster(dt) {
-    motion.breathe += dt;
-    if (motion.breathe > BREATH_PERIOD) {
-      motion.breathe -= BREATH_PERIOD;
+    anim.time += dt;
+    anim.breathe += dt;
+    if (anim.breathe > BREATH_PERIOD) {
+      anim.breathe -= BREATH_PERIOD;
     }
 
+    // Turn toward the pointer at max TURN_SPEED, shortest way.
+    var prevAngle = aim.angle;
     if (pointer.active) {
       var dx = pointer.x - hamster.x;
       var dy = pointer.y - hamster.y;
       if (dx !== 0 || dy !== 0) {
         var target = Math.atan2(dy, dx);
-        var diff = Math.atan2(Math.sin(target - aim.angle), Math.cos(target - aim.angle));
+        var diff = wrapAngle(target - aim.angle);
         var maxStep = TURN_SPEED * dt;
-        aim.angle += clamp(diff, -maxStep, maxStep);
-        aim.angle = Math.atan2(Math.sin(aim.angle), Math.cos(aim.angle));
+        aim.angle = wrapAngle(aim.angle + clamp(diff, -maxStep, maxStep));
+      }
+    }
+    var applied = wrapAngle(aim.angle - prevAngle);
+    anim.turnSpeed = dt > 0 ? applied / dt : 0;
+
+    // Soft mass lag: body and head trail behind fast turns and settle.
+    var bodyTarget = clamp(-anim.turnSpeed * 0.035, -0.22, 0.22);
+    anim.bodyLagVel += ((bodyTarget - anim.bodyLag) * 170 - anim.bodyLagVel * 14) * dt;
+    anim.bodyLag += anim.bodyLagVel * dt;
+    var headTarget = clamp(-anim.turnSpeed * 0.06, -0.36, 0.36);
+    anim.headLagVel += ((headTarget - anim.headLag) * 150 - anim.headLagVel * 12) * dt;
+    anim.headLag += anim.headLagVel * dt;
+
+    // Movement hook: the hamster stays in place in step 1.
+    var mx = hamster.x - anim.prevX;
+    var my = hamster.y - anim.prevY;
+    anim.prevX = hamster.x;
+    anim.prevY = hamster.y;
+    var speed = dt > 0 ? Math.sqrt(mx * mx + my * my) / dt : 0;
+    anim.moveAmt += (clamp(speed / 160, 0, 1) - anim.moveAmt) * Math.min(1, dt * 10);
+
+    // Cheeks: puff out in 0.15 s, deflate faster.
+    var rate = anim.puffTarget > anim.puff ? 1 / 0.15 : 1 / 0.08;
+    anim.puff += clamp(anim.puffTarget - anim.puff, -rate * dt, rate * dt);
+
+    // Recoil spring: head moves back, then springs forward.
+    anim.recoilVel += (-anim.recoil * 220 - anim.recoilVel * 13) * dt;
+    anim.recoil += anim.recoilVel * dt;
+
+    // Ear twitch every 2-5 s plus on shot.
+    anim.earTwitchTimer -= dt;
+    if (anim.earTwitchTimer <= 0) {
+      anim.earTwitchTimer = 2 + Math.random() * 3;
+      anim.earTwitchT = 0;
+    }
+    if (anim.earTwitchT >= 0) {
+      anim.earTwitchT += dt;
+      if (anim.earTwitchT > 0.36) {
+        anim.earTwitchT = -1;
       }
     }
 
-    var puffSpeed = motion.puffTarget > motion.puff ? PUFF_UP_SPEED : PUFF_DOWN_SPEED;
-    motion.puff += (motion.puffTarget - motion.puff) * Math.min(1, dt * puffSpeed);
-
-    if (motion.recoilActive) {
-      motion.recoilTime += dt;
-      if (motion.recoilTime >= RECOIL_DURATION) {
-        motion.recoilTime = RECOIL_DURATION;
-        motion.recoilActive = false;
+    // Blink every 3-6 s, lid closes in 0.12 s.
+    anim.blinkTimer -= dt;
+    if (anim.blinkTimer <= 0 && anim.blinkT < 0) {
+      anim.blinkTimer = 3 + Math.random() * 3;
+      anim.blinkT = 0;
+    }
+    if (anim.blinkT >= 0) {
+      anim.blinkT += dt;
+      var bp = anim.blinkT / 0.12;
+      if (bp >= 1) {
+        anim.blinkT = -1;
+        anim.blink = 0;
+      } else {
+        anim.blink = Math.sin(bp * Math.PI);
       }
     }
+
+    // Springs for whiskers, front paws, tail and hind paw brace.
+    anim.flareVel += (-anim.flare * 150 - anim.flareVel * 8) * dt;
+    anim.flare += anim.flareVel * dt;
+    anim.pawShakeVel += (-anim.pawShake * 180 - anim.pawShakeVel * 10) * dt;
+    anim.pawShake += anim.pawShakeVel * dt;
+    anim.tailFlickVel += (-anim.tailFlick * 200 - anim.tailFlickVel * 9) * dt;
+    anim.tailFlick += anim.tailFlickVel * dt;
+    anim.hindBraceVel += (-anim.hindBrace * 210 - anim.hindBraceVel * 11) * dt;
+    anim.hindBrace += anim.hindBraceVel * dt;
+
+    // Gaze in local space (local forward is -Y).
+    var theta = aim.angle + Math.PI / 2;
+    var pdx = pointer.x - hamster.x;
+    var pdy = pointer.y - hamster.y;
+    var lx = pdx * Math.cos(-theta) - pdy * Math.sin(-theta);
+    var ly = pdx * Math.sin(-theta) + pdy * Math.cos(-theta);
+    var len = Math.sqrt(lx * lx + ly * ly) || 1;
+    var gx = clamp(lx / len, -1, 1);
+    var gy = clamp(ly / len, -1, 1);
+    var gl = Math.min(1, dt * 12);
+    anim.gazeX += (gx - anim.gazeX) * gl;
+    anim.gazeY += (gy - anim.gazeY) * gl;
   }
 
-  function getHeadRecoil() {
-    if (!motion.recoilActive && motion.recoilTime <= 0) {
-      return 0;
+  function f2(value) {
+    return value.toFixed(2);
+  }
+
+  function updateRig() {
+    var r = hamster.radius;
+    var scale = r / ART_UNIT;
+    var deg = 180 / Math.PI;
+    var t = anim.time;
+    var i;
+
+    var breathAmt = 0.5 - 0.5 * Math.cos((anim.breathe / BREATH_PERIOD) * Math.PI * 2);
+    var breath = 1 + 0.025 * breathAmt;
+    var puff = anim.puff;
+    var move = anim.moveAmt;
+    var recoilY = anim.recoil * 26;
+    var bodyDeg = anim.bodyLag * deg;
+    var headDeg = anim.headLag * deg;
+
+    // Whole rig: rotate so the local forward (-Y) points at the aim angle.
+    parts.root.setAttribute('transform',
+      'translate(' + f2(hamster.x) + ' ' + f2(hamster.y) + ') rotate(' + f2(aim.angle * deg + 90) + ') scale(' + scale.toFixed(4) + ')');
+
+    // Shadow in screen space, slightly below, shrinks while puffed.
+    var shadowScale = scale * (1 - 0.14 * puff) * (1 + 0.01 * breathAmt);
+    parts.shadow.setAttribute('transform',
+      'translate(' + f2(hamster.x) + ' ' + f2(hamster.y + r * 0.72) + ') scale(' + shadowScale.toFixed(4) + ')');
+
+    // Body wrap: turn lag + breathing + slight squash while puffed.
+    var sx = breath * (1 + 0.05 * puff);
+    var sy = breath * (1 - 0.045 * puff);
+    var bodyWrap = 'rotate(' + f2(bodyDeg) + ' 0 30) translate(0 30) scale(' + sx.toFixed(4) + ' ' + sy.toFixed(4) + ') translate(0 -30)';
+    parts.body.setAttribute('transform', bodyWrap);
+    parts.pattern.setAttribute('transform', bodyWrap);
+
+    // Tail: gentle wiggle, faster while moving, flick on shot.
+    var tailDeg = Math.sin(t * 3.3) * 5 + move * Math.sin(t * 12) * 6 + Math.sin(t * 30) * anim.tailFlick * 34;
+    parts.tail.setAttribute('transform', bodyWrap + ' rotate(' + f2(tailDeg) + ' 0 100)');
+
+    // Hind paws: step with movement, brace and slide back on shot.
+    for (i = 0; i < hindEls.length; i++) {
+      var hp = hindEls[i];
+      var hSide = hp.side;
+      var hdx = hSide * 2.5 * anim.hindBrace;
+      var hdy = anim.hindBrace * 7 + breathAmt * 1.0 + move * Math.sin(t * 15 + hSide) * 4;
+      var hAng = hSide * (34 + anim.hindBrace * 10 + move * Math.sin(t * 16 + hSide) * 8);
+      hp.el.setAttribute('transform', bodyWrap +
+        ' translate(' + f2(hSide * 55 + hdx) + ' ' + f2(86 + hdy) + ') rotate(' + f2(hAng) + ') scale(' + (hSide * 0.85) + ' 0.85)');
     }
-    var t = clamp(motion.recoilTime / RECOIL_DURATION, 0, 1);
-    return -Math.sin(t * Math.PI) * (1 - t);
+
+    // Front paws: idle bob, tuck in while puffed, shake after shot.
+    for (i = 0; i < frontEls.length; i++) {
+      var fp = frontEls[i];
+      var fSide = fp.side;
+      var fdx = fSide * (50 - 7 * puff);
+      var fdy = -30 + 4 * puff + Math.sin(t * 2.4 + fSide * 0.7) * 1.3 + move * Math.sin(t * 20 + fSide) * 2;
+      var fAng = fSide * (-50 - 22 * puff + Math.sin(t * 54 + (fSide > 0 ? 0 : 1.4)) * anim.pawShake * 30 + move * Math.sin(t * 18 + fSide) * 10);
+      fp.el.setAttribute('transform', bodyWrap +
+        ' translate(' + f2(fdx) + ' ' + f2(fdy) + ') rotate(' + f2(fAng) + ') scale(' + (fSide * 0.78) + ' 0.78)');
+    }
+
+    // Head wrap: recoil (back, then spring), light breathing, turn lag.
+    var headWrap = 'translate(0 ' + f2(recoilY - 1.4 * breathAmt) + ') rotate(' + f2(headDeg) + ' 0 -40)';
+    parts.cheeks.setAttribute('transform', headWrap);
+    parts.ears.setAttribute('transform', headWrap);
+    parts.head.setAttribute('transform', headWrap);
+    parts.eyes.setAttribute('transform', headWrap);
+    parts.nose.setAttribute('transform', headWrap);
+    parts.whiskers.setAttribute('transform', headWrap);
+
+    // Cheeks: grow outward 28% when puffed.
+    for (i = 0; i < cheekEls.length; i++) {
+      var ck = cheekEls[i];
+      var cSide = ck.side;
+      var cScale = 1 + 0.28 * puff + 0.015 * breathAmt;
+      var cX = cSide * (40 + 9 * puff);
+      var cY = -46 + 2 * puff + 1.1 * breathAmt;
+      ck.el.setAttribute('transform', headWrap + ' translate(' + f2(cX) + ' ' + f2(cY) + ') scale(' + cScale.toFixed(4) + ')');
+    }
+
+    // Ears: gentle sway, twitch every 2-5 s and on shot.
+    var twitch = 0;
+    if (anim.earTwitchT >= 0) {
+      var tt = anim.earTwitchT;
+      twitch = Math.sin(tt * 48) * (1 - tt / 0.36) * 16;
+    }
+    for (i = 0; i < earEls.length; i++) {
+      var er = earEls[i];
+      var eSide = er.side;
+      var sway = Math.sin(t * 2.2 + eSide * 0.5) * 3 + Math.sin(t * 3.8 + eSide * 0.9) * 1.3;
+      var eAng = eSide * (-18 + sway + twitch + anim.recoil * 8);
+      er.el.setAttribute('transform', headWrap +
+        ' translate(' + (eSide * 38) + ' -74) rotate(' + f2(eAng) + ') scale(' + eSide + ' 1)');
+    }
+
+    // Eyes: pupils follow the aim point, lids blink, pupils dilate on puff.
+    var gx = anim.gazeX;
+    var gy = anim.gazeY;
+    var pupilR = (4.8 * (1 + 0.3 * puff)).toFixed(2);
+    var lidCy = f2(-22 + 21 * anim.blink);
+    for (i = 0; i < eyeEls.length; i++) {
+      var ey = eyeEls[i];
+      ey.ball.setAttribute('transform', 'translate(' + f2(gx * 2.6) + ' ' + f2(gy * 2.2) + ')');
+      ey.pupil.setAttribute('r', pupilR);
+      ey.lid.setAttribute('cy', lidCy);
+    }
+
+    // Whiskers: continuous wiggle, flare out on shot and return.
+    for (i = 0; i < whiskerEls.length; i++) {
+      var wk = whiskerEls[i];
+      var wSide = wk.side;
+      var wiggle = Math.sin(t * 2.7 + wk.phase) * 3.4 + Math.sin(t * 4.3 + wk.phase * 1.7) * 1.5;
+      var wAng = wSide * (wk.angle + wiggle + anim.flare * wk.flare);
+      wk.el.setAttribute('transform', headWrap +
+        ' translate(' + (wSide * wk.rootX) + ' ' + wk.rootY + ') rotate(' + f2(wAng) + ') scale(' + wSide + ' 1)');
+    }
   }
 
   function getNosePoint() {
-    var r = hamster.radius;
-    var headBack = getHeadRecoil() * r * 0.10;
-    var noseX = r * (0.66 + 0.48 * 1.04) + headBack;
+    var scale = hamster.radius / ART_UNIT;
+    var theta = aim.angle + Math.PI / 2;
+    var breathAmt = 0.5 - 0.5 * Math.cos((anim.breathe / BREATH_PERIOD) * Math.PI * 2);
+    var rec = anim.recoil * 26 - 1.4 * breathAmt;
+    var vy = -124 + rec - (-40);
+    var a = anim.headLag;
+    var nlX = 0 - vy * Math.sin(a);
+    var nlY = -40 + vy * Math.cos(a);
+    var wx = nlX * Math.cos(theta) - nlY * Math.sin(theta);
+    var wy = nlX * Math.sin(theta) + nlY * Math.cos(theta);
     return {
-      x: hamster.x + Math.cos(aim.angle) * noseX,
-      y: hamster.y + Math.sin(aim.angle) * noseX
+      x: hamster.x + wx * scale,
+      y: hamster.y + wy * scale
     };
   }
 
@@ -237,7 +811,7 @@
     var dx = pointer.x - nose.x;
     var dy = pointer.y - nose.y;
     var along = dx * ux + dy * uy;
-    var length = Math.min(along, r * 2.2);
+    var length = Math.min(along, r * 2.8);
     if (length <= 1) {
       return;
     }
@@ -268,139 +842,12 @@
     ctx.restore();
   }
 
-  function drawHamster() {
-    var r = hamster.radius;
-    var x = hamster.x;
-    var y = hamster.y;
-    var puff = motion.puff;
-    var breath = 1.015 - 0.015 * Math.cos((motion.breathe / BREATH_PERIOD) * Math.PI * 2);
-
-    // Shadow stays in screen space, slightly below the hamster.
-    ctx.save();
-    ctx.fillStyle = COLORS.shadow;
-    ctx.beginPath();
-    ctx.ellipse(x, y + r * 0.38, r * 1.05, r * 0.72, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(aim.angle);
-
-    // Tail nub at the rear: a light, slightly flattened tuft.
-    drawEllipse(-r * 1.0, 0, r * 0.17, r * 0.13, 0, COLORS.tail);
-    drawEllipse(-r * 0.96, 0, r * 0.10, r * 0.07, 0, COLORS.cheekLight);
-
-    // Back paws peek out behind the body.
-    drawPaw(-r * 0.52, -r * 0.62, r, -0.55);
-    drawPaw(-r * 0.52, r * 0.62, r, 0.55);
-
-    // Big oval body: wider at the rear, with breathing and a soft squash when puffed.
-    ctx.save();
-    ctx.scale(breath * (1 - 0.04 * puff), breath * (1 + 0.07 * puff));
-    drawEllipse(-r * 0.38, 0, r * 0.58, r * 0.66, 0, COLORS.fur);
-    drawEllipse(r * 0.02, 0, r * 0.66, r * 0.58, 0, COLORS.fur);
-    drawEllipse(-r * 0.22, 0, r * 0.64, r * 0.46, 0, COLORS.furLight);
-    drawEllipse(-r * 0.24, 0, r * 0.64, r * 0.085, 0, COLORS.furStripe);
-    ctx.restore();
-
-    // Cheek bulges on the left and right sides.
-    var cheekX = r * (0.16 + 0.08 * puff);
-    var cheekY = r * (0.50 + 0.25 * puff);
-    var cheekR = r * 0.27 * (1 + 0.45 * puff);
-    drawCircle(cheekX, -cheekY, cheekR, COLORS.cheek);
-    drawCircle(cheekX, cheekY, cheekR, COLORS.cheek);
-    drawCircle(cheekX + cheekR * 0.18, -cheekY - cheekR * 0.22, cheekR * 0.42, COLORS.cheekLight);
-    drawCircle(cheekX + cheekR * 0.18, cheekY + cheekR * 0.22, cheekR * 0.42, COLORS.cheekLight);
-
-    // Head circle at the front, overlapping the body.
-    var headR = r * 0.48;
-    var headX = r * 0.66 + getHeadRecoil() * r * 0.10;
-    drawCircle(headX, 0, headR, COLORS.fur);
-    drawEllipse(headX - headR * 0.08, 0, headR * 0.78, headR * 0.62, 0, COLORS.furLight);
-
-    // Ears on the front sides of the head, about 40 degrees off forward.
-    var earAngle = 0.70;
-    var earUx = Math.cos(earAngle);
-    var earUy = Math.sin(earAngle);
-    var earDx = headX + earUx * headR;
-    var earDy = earUy * headR;
-    var earR = r * 0.17;
-    drawEllipse(earDx, -earDy, earR, earR * 0.78, -earAngle, COLORS.furDark);
-    drawEllipse(earDx, earDy, earR, earR * 0.78, earAngle, COLORS.furDark);
-    drawEllipse(earDx + earUx * earR * 0.12, -earDy - earUy * earR * 0.12, earR * 0.6, earR * 0.45, -earAngle, COLORS.innerEar);
-    drawEllipse(earDx + earUx * earR * 0.12, earDy + earUy * earR * 0.12, earR * 0.6, earR * 0.45, earAngle, COLORS.innerEar);
-
-    // Tiny dark glossy eyes on the side edges of the head, close to the front.
-    var eyeX = headX + headR * 0.24;
-    var eyeY = headR * 0.97;
-    var eyeR = r * 0.08;
-    drawCircle(eyeX, -eyeY, eyeR, COLORS.eye);
-    drawCircle(eyeX, eyeY, eyeR, COLORS.eye);
-    drawCircle(eyeX + eyeR * 0.25, -eyeY - eyeR * 0.3, eyeR * 0.34, COLORS.eyeShine);
-    drawCircle(eyeX + eyeR * 0.25, eyeY - eyeR * 0.3, eyeR * 0.34, COLORS.eyeShine);
-
-    // Nose at the very front tip.
-    var noseX = headX + headR * 1.0;
-    drawEllipse(noseX, 0, r * 0.09, r * 0.075, 0, COLORS.nose);
-    drawCircle(noseX + r * 0.015, -r * 0.025, r * 0.025, 'rgba(255, 220, 200, 0.5)');
-
-    // Two short light whiskers on each side, from under the nose.
-    ctx.save();
-    ctx.strokeStyle = COLORS.whisker;
-    ctx.lineWidth = Math.max(1.5, r * 0.025);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(headX + headR * 0.70, -headR * 0.55);
-    ctx.lineTo(headX + headR * 1.22, -headR * 0.92);
-    ctx.moveTo(headX + headR * 0.64, -headR * 0.72);
-    ctx.lineTo(headX + headR * 1.05, -headR * 1.28);
-    ctx.moveTo(headX + headR * 0.70, headR * 0.55);
-    ctx.lineTo(headX + headR * 1.22, headR * 0.92);
-    ctx.moveTo(headX + headR * 0.64, headR * 0.72);
-    ctx.lineTo(headX + headR * 1.05, headR * 1.28);
-    ctx.stroke();
-    ctx.restore();
-
-    // Front paws peek out at the front sides.
-    drawPaw(r * 0.55, -r * 0.62, r, -0.55);
-    drawPaw(r * 0.55, r * 0.62, r, 0.55);
-
-    ctx.restore();
-  }
-
-  function drawPaw(x, y, r, rotation) {
-    drawEllipse(x, y, r * 0.17, r * 0.10, rotation, COLORS.paw);
-    ctx.save();
-    ctx.strokeStyle = COLORS.pawLine;
-    ctx.lineWidth = Math.max(1.2, r * 0.02);
-    ctx.beginPath();
-    ctx.ellipse(x, y, r * 0.17, r * 0.10, rotation, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawCircle(x, y, radius, color) {
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-  }
-
-  function drawEllipse(x, y, rx, ry, rotation, color) {
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, rotation, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-  }
-
   function drawScene() {
     ctx.clearRect(0, 0, view.width, view.height);
     drawBackground();
     drawHud();
     drawAimLine();
     drawPointerMarker();
-    drawHamster();
   }
 
   function renderFrame(timestamp) {
@@ -408,6 +855,7 @@
     var dt = clamp((now - lastTime) / 1000, 0, 0.05);
     lastTime = now;
     updateHamster(dt);
+    updateRig();
     drawScene();
     window.requestAnimationFrame(renderFrame);
   }
@@ -426,12 +874,22 @@
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', resizeCanvas);
     }
+
+    // Hidden skin test buttons: keys 1-5. Also window.setSkin(name).
+    window.addEventListener('keydown', function (event) {
+      var index = '12345'.indexOf(event.key);
+      if (index >= 0) {
+        setSkin(SKIN_ORDER[index]);
+      }
+    });
   }
 
   function start() {
     resizeCanvas();
     bindEvents();
-    renderFrame();
+    updateRig();
+    drawScene();
+    window.requestAnimationFrame(renderFrame);
   }
 
   start();
